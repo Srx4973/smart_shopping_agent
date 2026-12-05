@@ -1,0 +1,38 @@
+[
+    {
+        "platform": "京东",
+        "title": "Redmi K70 16GB+512GB 竹月蓝",
+        "specs": {"RAM": "16GB", "Storage": "512GB", "Screen": "2K直屏"},
+        "original_price": 2999,
+        "coupon": 100,
+        "discount_rate": 1.0,
+        "shipping_fee": 0
+    },
+    {
+        "platform": "拼多多",
+        "title": "红米K70 16G 512G 百亿补贴",
+        "specs": {"RAM": "16G", "Storage": "512G", "Screen": "2K直屏"},
+        "original_price": 2899,
+        "coupon": 50,
+        "discount_rate": 0.98,
+        "shipping_fee": 0
+    },
+    {
+        "platform": "淘宝",
+        "title": "小米14 12GB+256GB 黑色",
+        "specs": {"RAM": "12GB", "Storage": "256GB", "Screen": "直屏"},
+        "original_price": 3899,
+        "coupon": 200,
+        "discount_rate": 1.0,
+        "shipping_fee": 10
+    },
+    {
+        "platform": "京东",
+        "title": "一加 Ace 3 16GB+512GB",
+        "specs": {"RAM": "16GB", "Storage": "512GB", "Screen": "曲面屏"},
+        "original_price": 2999,
+        "coupon": 0,
+        "discount_rate": 1.0,
+        "shipping_fee": 0
+    }
+]

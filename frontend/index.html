@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 智能购物决策助手</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f7f7f8; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  .header { background: #ffffff; padding: 15px 20px; border-bottom: 1px solid #eaeaea; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.02); z-index: 10; }
+  h2 { color: #333; font-size: 18px; font-weight: 600; }
+  .subtitle { color: #888; font-size: 12px; margin-top: 4px; }
+
+  .content { flex: 1; display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; padding: 20px; overflow: hidden; }
+  #chatBox { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 10px; }
+  #chatBox::-webkit-scrollbar { width: 6px; }
+  #chatBox::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+  .message { padding: 15px 20px; border-radius: 12px; line-height: 1.6; font-size: 15px; word-wrap: break-word; animation: fadeIn 0.3s ease; }
+  .msg-user { align-self: flex-end; background: #10a37f; color: white; border-bottom-right-radius: 2px; max-width: 80%; }
+  .msg-ai { align-self: flex-start; background: #ffffff; color: #333; border-bottom-left-radius: 2px; max-width: 95%; width: 100%; border: 1px solid #eaeaea; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+
+  /* 🔥 暴力锁死颜色 */
+  .msg-ai * { color: #333 !important; }
+  .msg-ai p { margin-bottom: 12px; line-height: 1.7; }
+  .msg-ai p:last-child { margin-bottom: 0; }
+  .msg-ai h1, .msg-ai h2, .msg-ai h3 { color: #1a1a1a !important; margin: 20px 0 12px 0; font-weight: 600; }
+  .msg-ai h1 { font-size: 20px; border-bottom: 2px solid #10a37f; padding-bottom: 8px; }
+  .msg-ai h2 { font-size: 18px; border-bottom: 1px solid #eaeaea; padding-bottom: 6px; }
+  .msg-ai ul, .msg-ai ol { margin: 10px 0 15px 20px; }
+  .msg-ai li { margin-bottom: 6px; line-height: 1.6; }
+
+  /* 表格美化 */
+  .msg-ai table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 14px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px #eaeaea; }
+  .msg-ai th, .msg-ai td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eaeaea; }
+  .msg-ai th { background-color: #f7f7f8; font-weight: 600; color: #111 !important; }
+  .msg-ai tr:nth-child(even) { background-color: #fafafa; }
+
+  /* 🔥 思考过程折叠面板样式 */
+  details.think-panel {
+      background-color: #f8f9fa;
+      border: 1px solid #eaeaea;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      padding: 10px 15px;
+      font-size: 13px;
+  }
+  details.think-panel summary {
+      cursor: pointer;
+      color: #666 !important;
+      font-weight: bold;
+      outline: none;
+      user-select: none;
+  }
+  details.think-panel summary:hover { color: #10a37f !important; }
+
+  /* 小黄框竖向排列 */
+  .think-content {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-left: 2px solid #d9d9e3;
+      padding-left: 10px;
+  }
+  .sys-status {
+      color: #d97706 !important;
+      background: #fef3c7;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+  }
+
+  /* 输入区 */
+  .input-wrapper { padding: 20px; background: #ffffff; border-top: 1px solid #eaeaea; }
+  .input-area { display: flex; gap: 12px; max-width: 900px; margin: 0 auto; }
+  input[type="text"] { flex: 1; padding: 12px 16px; border: 1px solid #d9d9e3; border-radius: 8px; outline: none; font-size: 15px; }
+  #sendBtn { padding: 12px 24px; background: #10a37f; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  #sendBtn:disabled { background: #a3d5c7; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h2>🛒 AI 智能购物决策助手</h2>
+  <div class="subtitle">需求解析 · 多平台比价 · 交叉审查 · 防踩坑</div>
+</div>
+
+<div class="content">
+  <div id="chatBox">
+    <div class="message msg-ai">
+      你好！我是你的专属购物顾问。你可以告诉我你的预算和需求。<br>
+      例如：“<strong>我想买个3000块钱左右的手机，主要玩原神，要直屏，不要曲面屏。</strong>”
+    </div>
+  </div>
+</div>
+
+<div class="input-wrapper">
+  <div class="input-area">
+    <input type="text" id="question" placeholder="输入你想买的商品及需求..." onkeypress="if(event.key==='Enter') ask()">
+    <button id="sendBtn" onclick="ask()">发送</button>
+  </div>
+</div>
+
+<script>
+marked.setOptions({ breaks: true, gfm: true });
+
+const chatBox = document.getElementById('chatBox');
+const sendBtn = document.getElementById('sendBtn');
+const questionInput = document.getElementById('question');
+
+function addMessage(content, isUser = false) {
+  const div = document.createElement('div');
+  div.className = `message ${isUser ? 'msg-user' : 'msg-ai'}`;
+  if (isUser) {
+      div.innerText = content;
+  } else {
+      try { div.innerHTML = marked.parse(content); } catch(e) { div.innerText = content; }
+  }
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return div;
+}
+
+async function ask() {
+  const question = questionInput.value.trim();
+  if (!question) return;
+
+  sendBtn.disabled = true;
+  questionInput.disabled = true;
+
+  addMessage(question, true);
+  questionInput.value = '';
+
+  const aiDiv = addMessage("思考中...");
+  let fullText = "";
+  let sysHtml = "";
+
+  try {
+    const res = await fetch('/api/shopping/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: question })
+    });
+
+    if (!res.ok) throw new Error("后端服务异常");
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      let parts = buffer.split('\n\n');
+      buffer = parts.pop();
+
+      for (let part of parts) {
+        if (part.startsWith('data: ')) {
+          let text = part.substring(6);
+          if (text === '[DONE]') continue;
+
+          if (text.startsWith('[SYS]')) {
+             sysHtml += `<div class="sys-status">${text.replace('[SYS] ', '')}</div>`;
+          } else {
+             // 🔥 还原后端转义的换行符
+             let realText = text.replace(/\\n/g, "\n");
+             fullText += realText;
+          }
+
+          // 流式渲染
+          if (fullText) {
+              // 清理可能包裹在外面的代码块标记
+              let cleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+
+              let thinkPanel = "";
+              if (sysHtml) {
+                  thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
+              }
+
+              try {
+                  aiDiv.innerHTML = thinkPanel + marked.parse(cleanText);
+              } catch (e) {
+                  aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
+              }
+          } else if (sysHtml) {
+              aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
+          }
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+      }
+    }
+
+    // 流结束最终渲染
+    if (fullText) {
+        let finalCleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+        let thinkPanel = "";
+        if (sysHtml) {
+            // 结束后自动折叠（去掉 open 属性）
+            thinkPanel = `<details class="think-panel"><summary>✅ 思考过程（已完成）</summary><div class="think-content">${sysHtml}</div></details>`;
+        }
+        try {
+            aiDiv.innerHTML = thinkPanel + marked.parse(finalCleanText);
+        } catch(e) {
+            aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${finalCleanText}</div>`;
+        }
+    }
+
+  } catch (err) {
+    aiDiv.innerHTML = `<span style="color:red">❌ 请求出错：${err.message}</span>`;
+  } finally {
+    sendBtn.disabled = false;
+    questionInput.disabled = false;
+    questionInput.focus();
+  }
+}
+</script>
+</body>
+</html>
