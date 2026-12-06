@@ -1,40 +1,29 @@
 [
     {
         "platform": "京东",
-        "title": "Redmi K70 16GB+512GB 竹月蓝",
-        "url": "https://item.jd.com/100012345.html",
-        "specs": {"RAM": "16GB", "Storage": "512GB", "Screen": "2K直屏"},
-        "original_price": 2999,
-        "coupon": 100,
+        "title": "维达(Vinda) 卷纸 4层140g卫生纸*27卷 整箱",
+        "specs": {"Brand": "维达", "Layers": "4层", "Weight": "140g", "Rolls": "27卷"},
+        "original_price": 79.9,
+        "coupon": 10,
         "discount_rate": 1.0,
         "shipping_fee": 0
     },
     {
         "platform": "拼多多",
-        "title": "红米K70 16G 512G 百亿补贴",
-        "url": "https://mobile.yangkeduo.com/goods.html?goods_id=123",
-        "specs": {"RAM": "16G", "Storage": "512G", "Screen": "2K直屏"},
-        "original_price": 2899,
-        "coupon": 50,
-        "discount_rate": 0.98,
+        "title": "维达卷纸 140克 4层 27卷 家庭装",
+        "specs": {"Brand": "Vinda", "Layers": "4", "Weight": "140克", "Rolls": "27"},
+        "original_price": 69.9,
+        "coupon": 5,
+        "discount_rate": 0.95,
         "shipping_fee": 0
     },
     {
         "platform": "淘宝",
-        "title": "小米14 12GB+256GB 黑色",
-        "specs": {"RAM": "12GB", "Storage": "256GB", "Screen": "直屏"},
-        "original_price": 3899,
-        "coupon": 200,
-        "discount_rate": 1.0,
-        "shipping_fee": 10
-    },
-    {
-        "platform": "京东",
-        "title": "一加 Ace 3 16GB+512GB",
-        "specs": {"RAM": "16GB", "Storage": "512GB", "Screen": "曲面屏"},
-        "original_price": 2999,
+        "title": "清风 原木纯品 3层 130g 30卷",
+        "specs": {"Brand": "清风", "Layers": "3层", "Weight": "130g", "Rolls": "30卷"},
+        "original_price": 59.9,
         "coupon": 0,
         "discount_rate": 1.0,
-        "shipping_fee": 0
+        "shipping_fee": 5
     }
 ]
