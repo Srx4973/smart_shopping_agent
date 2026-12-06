@@ -26,4 +26,11 @@ chroma_db_local/
 data/
 uploads/
 *.log
+
+#商品价格快照(Evidence ID）
 smart_shopping.db
+
+#户多轮对话的全局状态（Memory）
+checkpoints.db
+checkpoints.db-shm
+checkpoints.db-wal

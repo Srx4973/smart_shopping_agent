@@ -9,12 +9,17 @@ router = APIRouter()
 
 class ShoppingRequest(BaseModel):
     query: str
+    session_id: str = "default_user"
 
 
-def stream_graph_events(user_query: str):
+def stream_graph_events(user_query: str, session_id: str):
+    # 定义会话配置
+    config = {"configurable": {"thread_id": session_id}}
+
+    # 如果是新会话，提供初始状态；如果是老会话，LangGraph 会自动把记忆里的状态拉出来
     initial_state = {"user_query": user_query, "retry_count": 0}
 
-    for event in graph_app.stream(initial_state):
+    for event in graph_app.stream(initial_state, config=config):
         for node_name, node_state in event.items():
             if node_name == "parser":
                 yield "data: [SYS] 🧠 正在分析需求...\n\n"
@@ -29,7 +34,6 @@ def stream_graph_events(user_query: str):
 
             if "final_report" in node_state:
                 report = node_state["final_report"]
-
                 # 按 15 个字符切片推送，实现打字机效果
                 chunk_size = 15
                 for i in range(0, len(report), chunk_size):
@@ -44,4 +48,4 @@ def stream_graph_events(user_query: str):
 
 @router.post("/api/shopping/chat")
 async def shopping_chat(req: ShoppingRequest):
-    return StreamingResponse(stream_graph_events(req.query), media_type="text/event-stream")
+    return StreamingResponse(stream_graph_events(req.query, req.session_id), media_type="text/event-stream")
