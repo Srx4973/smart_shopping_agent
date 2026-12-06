@@ -8,6 +8,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GLM_API_KEY = os.getenv("ZHI_PU_API_KEY")
-MODEL_NAME = "GLM-4-Flash-250414"
-MODEL_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+GLM_API_KEY = os.getenv("GUI_JI_API_KEY")
+MODEL_NAME = "Qwen/Qwen2.5-7B-Instruct"
+MODEL_URL = "https://api.siliconflow.cn/v1/chat/completions"

@@ -1,3 +1,8 @@
+"""
+【数据库与证据链模块】
+基于 SQLite 实现的数据快照管理。
+作用：每次检索到商品数据时，在此生成带时间戳的只读快照，并分配唯一的 Evidence_ID，确保报告结论可百分百溯源。
+"""
 import sqlite3
 import uuid
 from datetime import datetime

@@ -1,3 +1,9 @@
+"""
+【商品检索节点 (Retriever)】
+任务：根据 Parser 提取的类目，获取候选商品数据。
+职责：负责与外部 API（或本地 Mock 数据）交互，进行初步的预算硬过滤，并将候选列表写入 State。
+"""
+
 import json
 import os
 
@@ -13,7 +19,7 @@ def retriever_node(state: dict):
     with open(file_path, "r", encoding="utf-8") as f:
         raw_products = json.load(f)
 
-    print(f"🔍 从各大平台抓取到 {len(raw_products)} 个原始商品。")
+    print(f"从各大平台抓取到 {len(raw_products)} 个原始商品。")
 
     # 初步过滤：如果用户有预算要求，把原价超出预算的直接淘汰
     valid_candidates = []

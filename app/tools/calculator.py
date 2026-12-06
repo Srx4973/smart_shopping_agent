@@ -1,3 +1,9 @@
+"""
+【算价工具模块】
+纯 Python 函数实现，负责计算商品在各平台的真实到手价（原价、折扣、满减、运费）。
+作用：杜绝大模型在数学运算上产生幻觉，保证金融级精准。
+"""
+
 def calculate_real_price(original_price: float, discount_rate: float = 1.0, coupon: float = 0.0, shipping_fee: float = 0.0) -> float:
     """
     计算真实到手价，纯 Python 运算，绝对精准。

@@ -1,3 +1,9 @@
+"""
+【报告生成节点 (Reporter)】
+任务：生成最终的购买建议。
+职责：将对齐后的真实数据与证据链喂给大模型，强制其按照"事实"与"推断"分块输出结构化 Markdown 报告。
+"""
+
 import requests
 from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
 

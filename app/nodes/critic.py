@@ -1,3 +1,9 @@
+"""
+【交叉审查节点 (Critic)】
+任务：拦截大模型幻觉。
+职责：充当严苛的审查官，将生成的报告与底层 SQLite 真实数据对比，校验价格与配置是否一致。若发现错误，则打回给 Reporter 重写，形成自我纠错闭环。
+"""
+
 import requests
 from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
 
