@@ -4,11 +4,11 @@
 职责：充当严苛的审查官，将生成的报告与底层 SQLite 真实数据对比，校验价格与配置是否一致。若发现错误，则打回给 Reporter 重写，形成自我纠错闭环。
 """
 
-import requests
-from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
+from app.core.state import ShoppingState
+from app.tools.llm_client import call_llm, LLMRequestError
 
 
-def critic_node(state: dict):
+def critic_node(state: ShoppingState):
     print("\n--- [节点] 严格审查 (Critic) ---")
 
     report = state.get("final_report", "")
@@ -21,43 +21,32 @@ def critic_node(state: dict):
         data_str += f"平台：{sku['platform']}，真实到手价：{sku['real_price']}元，证据码：{sku['evidence_id']}\n"
 
     prompt = f"""
-    你是一个极其严苛的审查员。请检查这份【购物报告】是否合格。
-
+    你是一个极其严苛的数据审查员。请核对【待审查报告】与【底层真实数据】。
+    
     【底层真实数据】：
     {data_str}
-
+    
     【待审查报告】：
     {report}
-
-    【审查标准】：
-    1. 幻觉检查：报告里的价格，必须和底层真实数据完全一致，绝对不能编造！
-    2. 逻辑检查：有没有推荐不符合用户需求的商品？
-
-    如果你发现任何错误，请以“【驳回】”开头，并指出具体的修改意见。
-    如果完全没有问题，请以“【通过】”开头。
+    
+    【审查标准（只查以下两点）】：
+    1. 价格幻觉：报告中的“真实到手价”必须与底层数据一模一样，差0.01元也算【驳回】。
+    2. 推荐逻辑：如果报告推荐了底层数据中不存在的商品，或者商品不符合用户需求，直接【驳回】。
+    
+    注意：如果以上两点都没有问题，哪怕排版很丑、缺少链接、用词不当，也必须输出“【通过】”。不要做任何多余的格式挑刺！
+    
+    如果发现严重错误，输出“【驳回】+ 具体错在哪”。
+    如果没有错误，只输出“【通过】”。
     """
 
-    data = {
-        "model": MODEL_NAME,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.1
-    }
-
     try:
-        resp = requests.post(MODEL_URL, headers={"Authorization": f"Bearer {GLM_API_KEY}"}, json=data)
-        feedback = resp.json()["choices"][0]["message"]["content"].strip()
-
-        # 判断结果
+        feedback = call_llm(prompt)
         if "【通过】" in feedback:
-            print("✅ 审查通过！最终报告已就绪。")
+            print("✅ 审查通过！")
             return {"critic_feedback": feedback}
         else:
-            print(f"❌ 审查不通过，打回重写！\n审查意见：{feedback}")
-            # 核心：如果驳回，必须把 retry_count 加 1，否则死循环
-            return {
-                "critic_feedback": feedback,
-                "retry_count": retry_count + 1
-            }
-    except Exception as e:
-        print(f"⚠️ 审查节点异常，默认放行: {e}")
+            print("❌ 审查不通过，打回重写！")
+            return {"critic_feedback": feedback, "retry_count": retry_count + 1}
+    except LLMRequestError:
+        print("⚠️ 审查节点被限流，默认放行。")
         return {"critic_feedback": "【通过】"}

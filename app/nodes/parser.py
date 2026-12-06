@@ -5,11 +5,11 @@
 """
 
 import json
-import requests
-from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
+from app.core.state import ShoppingState
+from app.tools.llm_client import call_llm, LLMRequestError
 
 
-def parser_node(state: dict):
+def parser_node(state: ShoppingState):
     print("\n--- [节点] 解析需求 (Parser) ---")
 
     user_query = state["user_query"]
@@ -29,27 +29,12 @@ def parser_node(state: dict):
     }}
     """
 
-    data = {
-        "model": MODEL_NAME,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.1
-    }
-
     try:
-        resp = requests.post(MODEL_URL, headers={"Authorization": f"Bearer {GLM_API_KEY}"}, json=data)
-        if resp.status_code == 200:
-            result_text = resp.json()["choices"][0]["message"]["content"]
-            # 清理 markdown 代码块标记
-            clean_text = result_text.replace("```json", "").replace("```", "").strip()
-
-            parsed_data = json.loads(clean_text)
-            print(f"✅ 解析成功: {parsed_data}")
-            # 返回要更新到 State 中的字段
-            return {"parsed_needs": parsed_data}
-        else:
-            print(f"❌ 大模型请求失败，状态码: {resp.status_code}")
-            return {"parsed_needs": {"error": "系统繁忙，请稍后再试"}}
-
-    except Exception as e:
-        print(f"❌ 解析异常: {e}")
+        result_text = call_llm(prompt)
+        clean_text = result_text.replace("```json", "").replace("```", "").strip()
+        return {"parsed_needs": json.loads(clean_text)}
+    except LLMRequestError as e:
+        #这里抛出 error，后面 graph 会直接短路拦截
         return {"parsed_needs": {"error": str(e)}}
+    except Exception as e:
+        return {"parsed_needs": {"error": f"解析格式错误: {e}"}}

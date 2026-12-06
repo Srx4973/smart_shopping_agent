@@ -4,8 +4,8 @@
 职责：利用大模型进行需求匹配度评估（淘汰不符合项）；利用大模型进行动态属性对齐（如统一手机内存或卫生纸克重的表述）；调用 Python 工具进行精准算价及 SQLite 快照入库。
 """
 import datetime
-import requests
-from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
+from app.core.state import ShoppingState
+from app.tools.llm_client import call_llm, LLMRequestError
 from app.tools.calculator import calculate_real_price
 from app.tools.db_manager import save_product_snapshot
 
@@ -32,27 +32,26 @@ def evaluate_product_score(product: dict, real_price: float) -> dict:
 
 
 def extract_spec_signature(title: str, specs: dict, compare_keys: list) -> str:
-    """ 新增：利用大模型根据动态维度，提取标准 SKU 签名"""
+    """ 利用大模型根据动态维度，提取标准 SKU 签名"""
     if not compare_keys:
         return "标准版"
 
     prompt = f"""
-    你是一个商品规格归一化专家。请根据给定的【对比维度】，从商品的标题和参数中提取出标准化的规格签名。
-    如果某个维度在标题和参数里都找不到，填“未知”。用下划线连接，不要输出其他任何解释。
-
-    对比维度：{compare_keys}
+    你是一个极其严谨的规格归一化专家。
+    请根据维度 {compare_keys}，从商品标题和参数中提取标准签名。
+    ⚠️ 要求：
+    1. 仔细检查参数字典 {specs}，不要遗漏任何信息。
+    2. 如果标题和参数里有单位不一致的（如 140g 和 140克），请统一成字典里的原值。
+    3. 用下划线连接，不要输出任何其他文字。
+    
     商品标题：{title}
     商品参数：{specs}
-
+    
     示例输出（假设维度是 品牌、克重、层数）：维达_140g_4层
     """
-
-    data = {"model": MODEL_NAME, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}
     try:
-        resp = requests.post(MODEL_URL, headers={"Authorization": f"Bearer {GLM_API_KEY}"}, json=data)
-        return resp.json()["choices"][0]["message"]["content"].strip()
-    except Exception as e:
-        print(f"⚠️ SKU 签名提取失败，使用默认值: {e}")
+        return call_llm(prompt)
+    except Exception:
         return "未知规格"
 
 
@@ -85,21 +84,13 @@ def filter_node(state: dict):
         只输出 "通过" 或 "淘汰"，并给出一句话理由。
         格式：结果|理由
         """
-        data = {
-            "model": MODEL_NAME,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.1
-        }
-
         try:
-            resp = requests.post(MODEL_URL, headers={"Authorization": f"Bearer {GLM_API_KEY}"}, json=data)
-            res_text = resp.json()["choices"][0]["message"]["content"].strip()
-
+            res_text = call_llm(prompt)
             if "淘汰" in res_text:
-                print(f"❌ 质量评估未通过: {title} (原因: {res_text})")
-                continue  # 跳过这个商品，检查下一个
-        except Exception as e:
-            print(f"⚠️ 质量评估节点出错，默认放行: {e}")
+                print(f"❌ 质量评估未通过: {title}")
+                continue
+        except LLMRequestError:
+            print(f"⚠️ 质量评估限流，默认放行: {title}")
 
         # ==========================================
         # 2. SKU 动态对齐
