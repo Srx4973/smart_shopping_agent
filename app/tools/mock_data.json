@@ -2,6 +2,7 @@
     {
         "platform": "京东",
         "title": "Redmi K70 16GB+512GB 竹月蓝",
+        "url": "https://item.jd.com/100012345.html",
         "specs": {"RAM": "16GB", "Storage": "512GB", "Screen": "2K直屏"},
         "original_price": 2999,
         "coupon": 100,
@@ -11,6 +12,7 @@
     {
         "platform": "拼多多",
         "title": "红米K70 16G 512G 百亿补贴",
+        "url": "https://mobile.yangkeduo.com/goods.html?goods_id=123",
         "specs": {"RAM": "16G", "Storage": "512G", "Screen": "2K直屏"},
         "original_price": 2899,
         "coupon": 50,

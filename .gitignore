@@ -26,3 +26,4 @@ chroma_db_local/
 data/
 uploads/
 *.log
+smart_shopping.db

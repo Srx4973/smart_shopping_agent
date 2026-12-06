@@ -12,7 +12,7 @@ def critic_node(state: dict):
     # 把真实的底层数据拿给审查官看
     data_str = ""
     for sku in valid_skus:
-        data_str += f"平台：{sku['platform']}，真实到手价：{sku['real_price']}元\n"
+        data_str += f"平台：{sku['platform']}，真实到手价：{sku['real_price']}元，证据码：{sku['evidence_id']}\n"
 
     prompt = f"""
     你是一个极其严苛的审查员。请检查这份【购物报告】是否合格。
@@ -47,7 +47,7 @@ def critic_node(state: dict):
             return {"critic_feedback": feedback}
         else:
             print(f"❌ 审查不通过，打回重写！\n审查意见：{feedback}")
-            # 🔥 核心：如果驳回，必须把 retry_count 加 1，否则死循环
+            # 核心：如果驳回，必须把 retry_count 加 1，否则死循环
             return {
                 "critic_feedback": feedback,
                 "retry_count": retry_count + 1
