@@ -14,6 +14,12 @@ def retriever_node(state: dict):
     needs = state.get("parsed_needs", {})
     budget = needs.get("budget")
 
+    # 双重保险：如果 budget 是字符串，强行转成浮点数
+    if budget is not None and isinstance(budget, str):
+        import re
+        nums = re.findall(r"\d+\.?\d*", budget)
+        budget = float(nums[0]) if nums else None
+
     # 读取 Mock 数据（实际项目中这里换成 requests.get(电商API)）
     file_path = os.path.join(os.path.dirname(__file__), "../tools/mock_data.json")
     with open(file_path, "r", encoding="utf-8") as f:

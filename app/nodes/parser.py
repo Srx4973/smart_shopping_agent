@@ -3,7 +3,7 @@
 任务：接收用户的自然语言输入。
 职责：调用大模型，提取出结构化的购物需求（预算、核心需求、雷点、动态比对维度），并写入全局 State。
 """
-
+import re
 import json
 from app.core.state import ShoppingState
 from app.tools.llm_client import call_llm, LLMRequestError
@@ -21,20 +21,34 @@ def parser_node(state: ShoppingState):
 
     输出格式要求：
     {{
-        "category": "商品类别（如手机、笔记本电脑）",
-        "budget": 最高预算（纯数字，没有则为 null）,
-        "core_needs": ["核心需求1", "核心需求2"],
-        "dislikes": ["不喜欢的点1"],
-        "compare_keys": ["需要进行规格对比的核心维度（比如手机是RAM和Storage，卫生纸是克重、层数和包数）"]
+        "category": "商品类别",
+        "budget": 最高预算,
+        "core_needs": ["核心需求"],
+        "dislikes": ["讨厌的点"],
+        "compare_keys": ["核心规格维度（如手机是RAM/Storage，纸是克重/层数）"],
+        "pricing_metric": "算性价比的基础单位（如：手机为'同规格总价'，纸为'单卷价'或'百克价'，大米为'每斤价'）"
     }}
     """
 
     try:
         result_text = call_llm(prompt)
         clean_text = result_text.replace("```json", "").replace("```", "").strip()
-        return {"parsed_needs": json.loads(clean_text)}
+        parsed_data = json.loads(clean_text)
+
+        # 核心：数据清洗，强制把 budget 变成数字
+        budget_str = str(parsed_data.get("budget", ""))
+        # 从字符串里提取数字，例如 "3000元" 变成 3000.0
+        nums = re.findall(r"\d+\.?\d*", budget_str)
+        if nums:
+            parsed_data["budget"] = float(nums[0])
+        else:
+            parsed_data["budget"] = None
+
+        print(f"✅ 解析成功: {parsed_data}")
+        return {"parsed_needs": parsed_data}
     except LLMRequestError as e:
         #这里抛出 error，后面 graph 会直接短路拦截
+        print(f"❌ 解析异常: {e}")
         return {"parsed_needs": {"error": str(e)}}
     except Exception as e:
         return {"parsed_needs": {"error": f"解析格式错误: {e}"}}
