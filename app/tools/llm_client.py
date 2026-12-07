@@ -1,3 +1,10 @@
+"""
+【大模型统一通信客户端】
+职责：全局底层基建设施。
+封装了底层 HTTP 请求、超时控制、重试机制以及自定义异常（LLMRequestError）。
+所有业务节点必须通过此客户端调用大模型，以保证系统的高可用与异常可捕获。
+"""
+
 import requests
 from app.core.config import GLM_API_KEY, MODEL_URL, MODEL_NAME
 

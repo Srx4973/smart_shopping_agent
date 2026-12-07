@@ -1,3 +1,9 @@
+"""
+【多维加权评分模块】
+职责：基于比例打分法（Ratio Scoring）计算商品相对性价比。
+包含：价格平滑过渡算法、商家信誉权重、评论真实性权重，彻底避免极差归一化导致的评分断层。
+"""
+
 def evaluate_relative_scores(skus: list) -> list:
     """动态相对评分：基于比例打分法（Ratio Scoring），避免极差归一化导致的断崖式分差。 """
     if not skus:

@@ -1,3 +1,10 @@
+"""
+【历史回溯与闲聊节点】
+职责：处理用户的非购买类追问（如“刚才哪个最好”、“给个链接”）。
+直接从 LangGraph 的 Checkpointer 记忆中提取上一轮的最终报告，实现极低 Token 成本的快速应答。
+"""
+
+
 from app.core.state import ShoppingState
 from app.tools.llm_client import call_llm,LLMRequestError
 

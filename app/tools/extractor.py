@@ -1,3 +1,9 @@
+"""
+【实体与规格提取工具】
+职责：负责与大模型交互，提取纯净的非结构化数据。
+包含：基于动态 SKU 维度的规格归一化（extract_spec_signature）以及基于性价比指标的数量提取（extract_unit_count）。
+"""
+
 import re
 from app.tools.llm_client import call_llm
 

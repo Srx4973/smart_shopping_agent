@@ -1,3 +1,9 @@
+"""
+【意图路由节点】
+职责：系统的第一道安检门。利用大模型判断用户意图。
+将当前请求精准分发至“购买流程（Parser）”或“历史回溯/闲聊流程（Chat）”，避免无效的 API 调用。
+"""
+
 from app.core.state import ShoppingState
 from app.tools.llm_client import call_llm
 
