@@ -5,43 +5,76 @@
 """
 
 def evaluate_relative_scores(skus: list) -> list:
-    """动态相对评分：基于比例打分法（Ratio Scoring），避免极差归一化导致的断崖式分差。 """
+    """
+    基于真实淘宝数据的相对比例打分（Ratio Scoring）
+    维度：价格(30%) + 店铺质量(30%) + 评价热度(20%) + 评价真实置信度(20%)
+    """
     if not skus:
         return skus
 
-    # 1. 找到最便宜的商品单价作为基准
-    min_unit_price = min(sku["unit_price"] for sku in skus)
-    if min_unit_price <= 0:
-        min_unit_price = 0.01  # 兜底防除0
+    # 找到全场最低的到手价作为价格得分基准
+    min_price = min(sku["price"] for sku in skus)
+    if min_price <= 0:
+        min_price = 0.01
 
     for sku in skus:
-        # 2. 价格得分：基准价 / 当前价 * 100
-        # 如果商品是最便宜的，得100分；如果贵20%，得 83.3 分。平滑过渡。
-        price_score = (min_unit_price / sku["unit_price"]) * 100
+        # ==========================================
+        # 1. 价格得分 (30%)
+        # ==========================================
+        price_score = (min_price / sku["price"]) * 100 if sku["price"] > 0 else 0
 
-        # 3. 模拟真实的店铺信誉与评价得分
-        # 如果换成真实数据，这里可以接入“店铺评分”、“差评率”等指标
-        if sku["platform"] == "京东":
-            seller_score = 95  # 京东自营信誉极高
-            review_score = 90  # 质量有保障
-        elif sku["platform"] == "淘宝":
-            seller_score = 80
-            review_score = 75
-        else:  # 拼多多
-            seller_score = 65  # 百亿补贴有正品，但第三方店铺风险高
-            review_score = 70
+        # ==========================================
+        # 2. 店铺信誉得分 (30%) - 解析真实的淘宝评分
+        # ==========================================
+        shop_score = 75.0  # 默认基础分
+        ratings = sku.get("shop_ratings", {})
+        if "宝贝质量" in ratings:
+            try:
+                # 淘宝评分格式如："4.8分 超过99%同行"，我们提取 4.8
+                score_str = ratings["宝贝质量"].split("分")[0]
+                score_val = float(score_str)
+                shop_score = (score_val / 5.0) * 100  # 将5分制映射到百分制
+            except Exception:
+                pass
 
-        # 4. 加权计算 (30% 价格 + 40% 评价 + 30% 店铺)
-        # 评价权重最高，因为买纸/手机，真实反馈最重要
-        total_score = (price_score * 0.3) + (review_score * 0.4) + (seller_score * 0.3)
+        # ==========================================
+        # 3. 评价热度得分 (20%) - 基于真实评价数量
+        # ==========================================
+        review_total = sku.get("review_total", 0)
+        if review_total > 1000:
+            review_score = 95.0
+        elif review_total > 500:
+            review_score = 85.0
+        elif review_total > 100:
+            review_score = 75.0
+        else:
+            review_score = 60.0
+
+        # ==========================================
+        # 4. 评价真实性置信度得分（大模型审查给的分）
+        # ==========================================
+        confidence = sku.get("review_confidence", 5.0)
+        confidence_score = confidence * 10  # 将 0-10 映射到 0-100
+
+        # ==========================================
+        # 5.综合加权计算
+        # ==========================================
+        # 加权计算
+        total_score = (
+                (price_score * 0.3) +
+                (shop_score * 0.3) +
+                (review_score * 0.2) +
+                (confidence_score * 0.2)
+        )
 
         sku["scores"] = {
             "total_score": round(total_score, 1),
             "price_score": round(price_score, 1),
-            "seller_score": seller_score,
-            "review_score": review_score
+            "shop_score": round(shop_score, 1),
+            "review_score": review_score,
+            "confidence_score": round(confidence_score, 1)
         }
 
-    # 按照总分降序排序（分数高的排前面）
+    # 按照总分降序排序
     skus.sort(key=lambda x: x["scores"]["total_score"], reverse=True)
     return skus
