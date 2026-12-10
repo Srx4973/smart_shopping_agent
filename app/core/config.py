@@ -8,6 +8,11 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GLM_API_KEY = os.getenv("GUI_JI_API_KEY")
-MODEL_NAME = "Qwen/Qwen2.5-7B-Instruct"
-MODEL_URL = "https://api.siliconflow.cn/v1/chat/completions"
+GLM_API_KEY = os.getenv("QIAN_WEN_API_KEY")
+MODEL_NAME = "deepseek-v4.1-flash"
+MODEL_URL = "https://maas.qianwenaiapi.com/compatible-mode/v1"
+
+#获取实时商品数据
+TAOBAO_API_URL = "https://api.justoneapi.com"
+JO_API_KEY = os.getenv("JO_API_KEY")
+

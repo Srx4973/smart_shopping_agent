@@ -1,17 +1,22 @@
 """
 【商品检索节点 (Retriever)】
 任务：根据 Parser 提取的类目，获取候选商品数据。
-职责：负责与外部 API（或本地 Mock 数据）交互，进行初步的预算硬过滤，并将候选列表写入 State。
+职责：负责与外部 API 交互，进行初步的预算硬过滤，并将候选列表写入 State。
 """
 
-import json
-import os
+from app.core.state import ShoppingState
+# 引入真实的淘宝抓取器
+from app.fetchers.taobao import fetch_taobao_data
 
-
-def retriever_node(state: dict):
+def retriever_node(state: ShoppingState):
     print("\n--- [节点] 检索候选商品 (Retriever) ---")
 
     needs = state.get("parsed_needs", {})
+
+    # 获取搜索词：优先用 Parser 提取的 category，如果没有就用 "手机" 兜底
+    keyword = needs.get("category", "手机")
+
+    # 获取预算
     budget = needs.get("budget")
 
     # 双重保险：如果 budget 是字符串，强行转成浮点数
@@ -20,22 +25,29 @@ def retriever_node(state: dict):
         nums = re.findall(r"\d+\.?\d*", budget)
         budget = float(nums[0]) if nums else None
 
-    # 读取 Mock 数据（实际项目中这里换成 requests.get(电商API)）
-    file_path = os.path.join(os.path.dirname(__file__), "../tools/mock_data.json")
-    with open(file_path, "r", encoding="utf-8") as f:
-        raw_products = json.load(f)
+    #  1. 调用真实淘宝数据抓取（
+    print(f"正在向淘宝发起真实请求，搜索词: {keyword}...")
+    raw_products = fetch_taobao_data(keyword)
 
-    print(f"从各大平台抓取到 {len(raw_products)} 个原始商品。")
+    if not raw_products:
+        print("⚠️ 未抓取到任何真实商品数据，请检查 API 配置或网络。")
+        return {"candidates": []}
 
-    # 初步过滤：如果用户有预算要求，把原价超出预算的直接淘汰
+    print(f"从淘宝平台抓取到 {len(raw_products)} 个真实商品。")
+
+    #  2. 初步过滤：使用真实到手价（price）进行预算过滤
     valid_candidates = []
     for p in raw_products:
-        if budget and p["original_price"] > budget:
-            print(f"❌ 淘汰 {p['title']}：原价 {p['original_price']} 超出预算 {budget}")
+        # 真实到手价
+        current_price = p.get("price", 0)
+
+        if budget and current_price > budget:
+            print(f"❌ 淘汰 {p.get('title')[:10]}...：到手价 {current_price} 超出预算 {budget}")
             continue
+
         valid_candidates.append(p)
 
     print(f"✅ 初步过滤后，剩余 {len(valid_candidates)} 个候选商品。")
 
-    # 把候选商品塞进全局 State
+    # 3. 把候选商品塞进全局 State，交给下一个节点 (Filter)
     return {"candidates": valid_candidates}
