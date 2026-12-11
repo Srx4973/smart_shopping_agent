@@ -20,37 +20,54 @@ def stream_graph_events(user_query: str, session_id: str):
     initial_state = {"user_query": user_query, "retry_count": 0}
 
     final_report_text = ""  # 暂存最终报告
+    error_msg = ""  # 用来捕获业务报错
 
-    for event in graph_app.stream(initial_state, config=config):
-        for node_name, node_state in event.items():
-            if node_name == "parser":
-                yield "data: [SYS] 🧠 正在分析需求...\n\n"
-            elif node_name == "retriever":
-                yield "data: [SYS] 🔍 正在全网比价搜索...\n\n"
-            elif node_name == "filter":
-                yield "data: [SYS] ⚖️ 正在评估质量与对齐规格...\n\n"
-            elif node_name == "reporter":
-                yield "data: [SYS] 📝 正在生成最终报告...\n\n"
-            elif node_name == "critic":
-                yield "data: [SYS] 🧐 审查官正在进行最后核对...\n\n"
+    try:  # 防止整个生成器崩溃
+        for event in graph_app.stream(initial_state, config=config):
+            for node_name, node_state in event.items():
+                if node_name == "router":
+                    yield "data: [SYS] 🧠 正在分析意图...\n\n"
+                elif node_name == "parser":
+                    yield "data: [SYS] 🔍 正在解析需求...\n\n"
+                    # 如果 parser 报了 error，安检门会结束图，在这里把错误提出来
+                    if "error" in node_state.get("parsed_needs", {}):
+                        error_msg = node_state["parsed_needs"]["error"]
+                elif node_name == "retriever":
+                    yield "data: [SYS] 🛒 正在全网比价搜索...\n\n"
+                elif node_name == "filter":
+                    yield "data: [SYS] ⚖️ 正在评估质量与对齐规格...\n\n"
+                elif node_name == "reporter":
+                    yield "data: [SYS] 📝 正在生成最终报告...\n\n"
+                elif node_name == "critic":
+                    yield "data: [SYS] 🧐 审查官正在进行最后核对...\n\n"
 
-            # 不在中途发报告，只把最新的报告存起来
-            if "final_report" in node_state:
-                final_report_text = node_state["final_report"]
+                # 正常流程下，获取最终报告
+                if "final_report" in node_state:
+                    final_report_text = node_state["final_report"]
 
-    # 循环结束（图走到了 END），再统一把最终版报告发给前端
-    if final_report_text:
-        yield "data: [SYS] ✅ 审查完成，正在渲染最终报告...\n\n"
-        # 按 15 个字符切片推送，实现打字机效果
-        chunk_size = 15
-        for i in range(0, len(final_report_text), chunk_size):
-            chunk = final_report_text[i:i + chunk_size]
-            # 只把真实换行转成字符串 "\\n"，避免破坏 SSE 协议，前端会还原
-            safe_chunk = chunk.replace("\n", "\\n")
-            yield f"data: {safe_chunk}\n\n"
-            time.sleep(0.03)
+        # 循环结束，判断是正常结束，还是被安检门拦截了
+        if error_msg:
+            # 如果是被安检门拦截，给前端吐出一个友好的报错
+            yield f"data: [SYS] ⚠️ 抱歉，{error_msg}\n\n"
+        elif final_report_text:
+            yield "data: [SYS] ✅ 审查完成，正在渲染最终报告...\n\n"
+            chunk_size = 15
+            for i in range(0, len(final_report_text), chunk_size):
+                chunk = final_report_text[i:i + chunk_size]
+                safe_chunk = chunk.replace("\n", "\\n")
+                yield f"data: {safe_chunk}\n\n"
+                time.sleep(0.02)
+        else:
+            # 既没报错，也没报告（说明没搜到）
+            yield "data: [SYS] ⚠️ 没有找到符合要求的商品。\n\n"
 
-    yield "data: [DONE]\n\n"
+    except Exception as e:
+        # 物理崩溃兜底
+        print(f"❌ 后端执行崩溃: {e}")
+        yield f"data: [SYS] ❌ 运行报错：{str(e)}\n\n"
+    finally:
+        yield "data: [DONE]\n\n"
+
 
 @router.post("/api/shopping/chat")
 async def shopping_chat(req: ShoppingRequest):

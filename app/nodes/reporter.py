@@ -5,7 +5,7 @@
 """
 
 from app.core.state import ShoppingState
-from app.tools.llm_client import call_llm, LLMRequestError
+from app.core.llm_client import call_llm, LLMRequestError
 
 
 def reporter_node(state: ShoppingState):
@@ -21,10 +21,20 @@ def reporter_node(state: ShoppingState):
     # 把带有 Evidence ID 和真实到手价的数据拼接起来
     data_str = ""
     for sku in valid_skus:
+        # 提取真实的优缺点列表（拼接成字符串）
+        pros_str = "、".join(sku.get("pros", [])) if sku.get("pros") else "暂无明确优点"
+        cons_str = "、".join(sku.get("cons", [])) if sku.get("cons") else "暂无明确缺点"
+
+        # 提取店铺质量评分
+        shop_quality = sku.get("shop_ratings", {}).get("宝贝质量", "暂无评分")
+
         data_str += f"""
         - 平台：{sku['platform']} | 商品：{sku['title']}
-        - 规格配置：{sku['spec_signature']} | 总到手价：{sku['real_price']}元
-        - 性价比指标：{sku['unit_price']}元/{sku['pricing_metric']} | 综合推荐评分：{sku['scores']['total_score']}分
+        - 规格配置：{sku['spec_signature']} | 真实到手价：{sku['real_price']}元
+        - 店铺质量分：{shop_quality} | 评价真实置信度：{sku.get('review_confidence', 5.0)}/10
+        - 真实优点：{pros_str}
+        - 真实缺点：{cons_str}
+        - 促销标签：{sku.get('promo_tags', [])}
         - 抓取时间：{sku['snapshot_time']} | 商品链接：{sku['url']}
         - (内部证据码，仅供审查官看，不要写在报告里：{sku['evidence_id']})
         """
@@ -34,20 +44,22 @@ def reporter_node(state: ShoppingState):
 
        用户需求：{needs}
 
-       候选商品数据（包含底层真实价格、性价比单价和综合评分）：
+       候选商品数据（包含真实价格、店铺评分、评价置信度以及真实的优缺点）：
        {data_str}
 
        【输出规范】：
        1. 必须分为四个模块：【事实清单】、【推断与推荐】、【风险提示】、【时效提示】。
        2. 必须使用 Markdown 格式，事实清单的表格表头**必须严格固定为以下 7 列**：
-          | 商品名称 | 平台 | 规格配置 | 真实到手价 | 性价比单价 | 抓取时间 | 商品详情 |
+          | 商品名称 | 平台 | 规格配置 | 真实到手价 | 店铺质量分 | 评价置信度 | 商品详情 |
        3. 【商品详情】列：必须使用 Markdown 的链接语法 `[点击跳转](URL)` 把链接放进去。
-       4. 【推断与推荐】：**绝对不能只看总价！** 必须结合“性价比单价”和“综合推荐评分”给出推荐结论。说明为什么推荐它。
-       5. 【风险提示】：明确说明数据盲区（如：未核实拼多多店铺资质等）。
+       4. 【推断与推荐】：**必须结合“真实优缺点”、“店铺质量分”和“评价置信度”进行深度分析**。
+          - 说明为什么推荐它（例如：虽然价格略高，但评价真实度极高，且没有严重的硬伤）。
+          - 必须在推荐理由中直接引用提供的【真实优点】和【真实缺点】。
+       5. 【风险提示】：基于提供的【真实缺点】和店铺数据盲区，给出购买建议。
        6. 【时效提示】：在报告最后明确提示：“*以上价格抓取于 {valid_skus[0]['snapshot_time']}，实际价格以平台页面为准*”。
        """
 
-    # 核心：如果这是被打回的第二次尝试，要把审查意见加进去
+    # 如果这是被打回的第二次尝试，要把审查意见加进去
     if feedback and "驳回" in feedback:
         prompt += f"\n\n⚠️ 【重要修改指令】：你上一版报告存在以下问题被驳回了，请务必修正：\n{feedback}\n"
 

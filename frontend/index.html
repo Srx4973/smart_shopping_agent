@@ -72,6 +72,14 @@
       border-radius: 4px;
       font-size: 12px;
   }
+  .sys-error {
+      color: #dc2626 !important;
+      background: #fee2e2;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: bold;
+  }
 
   /* 输入区 */
   .input-wrapper { padding: 20px; background: #ffffff; border-top: 1px solid #eaeaea; }
@@ -145,7 +153,7 @@ async function ask() {
       body: JSON.stringify({ query: question })
     });
 
-    if (!res.ok) throw new Error("后端服务异常");
+    if (!res.ok) throw new Error("后端服务异常，请检查控制台");
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder("utf-8");
@@ -165,7 +173,9 @@ async function ask() {
           if (text === '[DONE]') continue;
 
           if (text.startsWith('[SYS]')) {
-             sysHtml += `<div class="sys-status">${text.replace('[SYS] ', '')}</div>`;
+             // 如果包含 ❌ 或 ⚠️，使用红色错误框样式，否则使用黄色提示框
+             let sysClass = (text.includes('❌') || text.includes('⚠️') || text.includes('报错')) ? 'sys-error' : 'sys-status';
+             sysHtml += `<div class="${sysClass}">${text.replace('[SYS] ', '')}</div>`;
           } else {
              // 🔥 还原后端转义的换行符
              let realText = text.replace(/\\n/g, "\n");
@@ -188,19 +198,19 @@ async function ask() {
                   aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
               }
           } else if (sysHtml) {
-              aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
+              aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 执行进度</summary><div class="think-content">${sysHtml}</div></details>`;
           }
           chatBox.scrollTop = chatBox.scrollHeight;
         }
       }
     }
 
-    // 流结束最终渲染
+    // 🔥 核心修复：流结束最终渲染，彻底干掉“思考中...”
     if (fullText) {
+        // 有正文的情况
         let finalCleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
         let thinkPanel = "";
         if (sysHtml) {
-            // 结束后自动折叠（去掉 open 属性）
             thinkPanel = `<details class="think-panel"><summary>✅ 思考过程（已完成）</summary><div class="think-content">${sysHtml}</div></details>`;
         }
         try {
@@ -208,6 +218,12 @@ async function ask() {
         } catch(e) {
             aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${finalCleanText}</div>`;
         }
+    } else if (sysHtml) {
+        // 🔥 没正文，但报错了的情况：直接把错误信息展示出来，替换掉“思考中”
+        aiDiv.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行失败</summary><div class="think-content">${sysHtml}</div></details>`;
+    } else {
+        // 既没正文也没报错（极小概率）
+        aiDiv.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
     }
 
   } catch (err) {

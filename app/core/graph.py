@@ -39,14 +39,20 @@ workflow.add_conditional_edges("router",
 )
 workflow.add_edge("chat", END)
 
-# 核心安检门：如果 Parser 挂了，直接结束
+# 安检门：如果 Parser 挂了，直接结束
 workflow.add_conditional_edges("parser",
     lambda state: END if "error" in state.get("parsed_needs", {}) else "retriever",
     {END: END, "retriever": "retriever"}
 )
 
 # 主流程连线
-workflow.add_edge("retriever", "filter")
+# 安检门：如果没抓到候选商品，直接 END，不走后面的空流程
+workflow.add_conditional_edges(
+    "retriever",
+    lambda state: END if not state.get("candidates") else "filter",
+    {END: END, "filter": "filter"}
+)
+
 workflow.add_edge("filter", "reporter")
 workflow.add_edge("reporter", "critic")
 
