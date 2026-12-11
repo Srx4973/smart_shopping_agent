@@ -13,8 +13,15 @@ def retriever_node(state: ShoppingState):
 
     needs = state.get("parsed_needs", {})
 
-    # 获取搜索词：优先用 Parser 提取的 category，如果没有就用 "手机" 兜底
-    keyword = needs.get("category", "手机")
+    #把品类和核心需求（型号）拼在一起搜
+    category = needs.get("category", "")
+    core_needs = needs.get("core_needs", [])
+
+    if core_needs:
+        # 比如 "鼠标 罗技 G304"
+        keyword = f"{category} {core_needs[0]}"
+    else:
+        keyword = category if category else "商品"
 
     # 获取预算
     budget = needs.get("budget")
@@ -30,8 +37,7 @@ def retriever_node(state: ShoppingState):
     raw_products = fetch_taobao_data(keyword)
 
     if not raw_products:
-        print("⚠️ 未抓取到任何真实商品数据，请检查 API 配置或网络。")
-        return {"candidates": []}
+        raise ValueError(f"淘宝接口未返回任何数据（关键词: {keyword}），请检查 Token 余额或平台风控。")
 
     print(f"从淘宝平台抓取到 {len(raw_products)} 个真实商品。")
 

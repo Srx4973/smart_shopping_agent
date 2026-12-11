@@ -9,7 +9,7 @@ def safe_float(val) -> float:
         return 0.0
 
 
-def search_items(keyword: str, limit: int = 10) -> list:
+def search_items(keyword: str, limit: int = 2) -> list:
     """搜索商品并提取列表数据"""
     print(f"🔍 淘宝搜索: {keyword}")
     data = request_taobao_api("/api/taobao/search-item-list/v2", {"keyword": keyword, "page": 1})

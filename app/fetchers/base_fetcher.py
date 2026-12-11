@@ -9,8 +9,12 @@ def request_taobao_api(endpoint: str, params: dict) -> dict:
     :param params: 请求参数
     """
     url = f"{TAOBAO_API_URL}{endpoint}"
+
+    if params is None:
+        params = {}
+    params["token"] = JO_API_KEY
+
     headers = {
-        "Authorization": f"Bearer {JO_API_KEY}",
         "Accept": "application/json"
     }
 
