@@ -5,7 +5,7 @@
 """
 
 from app.core.state import ShoppingState
-from app.tools.llm_client import call_llm
+from app.core.llm_client import call_llm
 
 
 def router_node(state: ShoppingState):

@@ -6,7 +6,7 @@
 
 
 from app.core.state import ShoppingState
-from app.tools.llm_client import call_llm,LLMRequestError
+from app.core.llm_client import call_llm,LLMRequestError
 
 
 def chat_node(state: ShoppingState):

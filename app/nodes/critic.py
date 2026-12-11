@@ -5,7 +5,7 @@
 """
 
 from app.core.state import ShoppingState
-from app.tools.llm_client import call_llm, LLMRequestError
+from app.core.llm_client import call_llm, LLMRequestError
 
 
 def critic_node(state: ShoppingState):
@@ -14,6 +14,10 @@ def critic_node(state: ShoppingState):
     report = state.get("final_report", "")
     valid_skus = state.get("valid_skus", [])
     retry_count = state.get("retry_count", 0)
+
+    # 如果压根没搜到商品，报告就是一句“没找到”，直接通过
+    if not valid_skus or "未能在当前平台找到" in report:
+        return {"critic_feedback": "【通过】"}
 
     # 把真实的底层数据拿给审查官看
     data_str = ""
