@@ -7,108 +7,260 @@
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f7f7f8; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #ffffff;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+    color: #333;
+  }
 
-  .header { background: #ffffff; padding: 15px 20px; border-bottom: 1px solid #eaeaea; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.02); z-index: 10; }
+  /* ================= 左侧会话栏 ================= */
+  .sidebar {
+    width: 260px;
+    background: #f9f9f9;
+    border-right: 1px solid #eaeaea;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sidebar-header { padding: 15px; }
+  .new-chat-btn {
+    width: 100%;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #d9d9e3;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    text-align: left;
+    color: #333;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .new-chat-btn:hover { background: #ececf1; }
+  .chat-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .chat-item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #444;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-item:hover { background: #ececf1; }
+  .chat-item.active { background: #e5e5e5; font-weight: 600; color: #111; }
+
+  /* ================= 右侧主区域 ================= */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: #f7f7f8;
+  }
+  .header {
+    background: #ffffff;
+    padding: 14px 20px;
+    border-bottom: 1px solid #eaeaea;
+    text-align: center;
+    flex-shrink: 0;
+  }
   h2 { color: #333; font-size: 18px; font-weight: 600; }
   .subtitle { color: #888; font-size: 12px; margin-top: 4px; }
 
-  .content { flex: 1; display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; padding: 20px; overflow: hidden; }
-  #chatBox { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 10px; }
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 20px;
+    overflow: hidden;
+  }
+  #chatBox {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 10px 4px;
+  }
   #chatBox::-webkit-scrollbar { width: 6px; }
   #chatBox::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
 
-  .message { padding: 15px 20px; border-radius: 12px; line-height: 1.6; font-size: 15px; word-wrap: break-word; animation: fadeIn 0.3s ease; }
-  .msg-user { align-self: flex-end; background: #10a37f; color: white; border-bottom-right-radius: 2px; max-width: 80%; }
-  .msg-ai { align-self: flex-start; background: #ffffff; color: #333; border-bottom-left-radius: 2px; max-width: 95%; width: 100%; border: 1px solid #eaeaea; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+  .message {
+    padding: 15px 20px;
+    border-radius: 12px;
+    line-height: 1.6;
+    font-size: 15px;
+    word-wrap: break-word;
+  }
+  .msg-user {
+    align-self: flex-end;
+    background: #10a37f;
+    color: white;
+    border-bottom-right-radius: 2px;
+    max-width: 80%;
+  }
+  .msg-ai {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #333;
+    border-bottom-left-radius: 2px;
+    max-width: 95%;
+    width: 100%;
+    border: 1px solid #eaeaea;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+  }
 
-  /* 🔥 暴力锁死颜色 */
   .msg-ai * { color: #333 !important; }
   .msg-ai p { margin-bottom: 12px; line-height: 1.7; }
   .msg-ai p:last-child { margin-bottom: 0; }
-  .msg-ai h1, .msg-ai h2, .msg-ai h3 { color: #1a1a1a !important; margin: 20px 0 12px 0; font-weight: 600; }
+  .msg-ai h1, .msg-ai h2, .msg-ai h3 {
+    color: #1a1a1a !important;
+    margin: 18px 0 10px 0;
+    font-weight: 600;
+  }
   .msg-ai h1 { font-size: 20px; border-bottom: 2px solid #10a37f; padding-bottom: 8px; }
   .msg-ai h2 { font-size: 18px; border-bottom: 1px solid #eaeaea; padding-bottom: 6px; }
   .msg-ai ul, .msg-ai ol { margin: 10px 0 15px 20px; }
   .msg-ai li { margin-bottom: 6px; line-height: 1.6; }
 
   /* 表格美化 */
-  .msg-ai table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 14px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px #eaeaea; }
-  .msg-ai th, .msg-ai td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eaeaea; }
-  .msg-ai th { background-color: #f7f7f8; font-weight: 600; color: #111 !important; }
-  .msg-ai tr:nth-child(even) { background-color: #fafafa; }
+  .msg-ai table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+    font-size: 14px;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #eaeaea;
+  }
+  .msg-ai th, .msg-ai td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #eaeaea;
+  }
+  .msg-ai th { background: #f7f7f8; font-weight: 600; color: #111 !important; }
+  .msg-ai tr:nth-child(even) { background: #fafafa; }
 
-  /* 🔥 思考过程折叠面板样式 */
+  /* 思考过程折叠面板 */
   details.think-panel {
-      background-color: #f8f9fa;
-      border: 1px solid #eaeaea;
-      border-radius: 8px;
-      margin-bottom: 15px;
-      padding: 10px 15px;
-      font-size: 13px;
+    background: #f8f9fa;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    font-size: 13px;
   }
   details.think-panel summary {
-      cursor: pointer;
-      color: #666 !important;
-      font-weight: bold;
-      outline: none;
-      user-select: none;
+    cursor: pointer;
+    color: #666 !important;
+    font-weight: 600;
+    outline: none;
+    user-select: none;
   }
   details.think-panel summary:hover { color: #10a37f !important; }
-
-  /* 小黄框竖向排列 */
   .think-content {
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      border-left: 2px solid #d9d9e3;
-      padding-left: 10px;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-left: 2px solid #d9d9e3;
+    padding-left: 10px;
   }
   .sys-status {
-      color: #d97706 !important;
-      background: #fef3c7;
-      padding: 6px 10px;
-      border-radius: 4px;
-      font-size: 12px;
+    color: #d97706 !important;
+    background: #fef3c7;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 12px;
   }
   .sys-error {
-      color: #dc2626 !important;
-      background: #fee2e2;
-      padding: 6px 10px;
-      border-radius: 4px;
-      font-size: 13px;
-      font-weight: bold;
+    color: #dc2626 !important;
+    background: #fee2e2;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
   }
 
-  /* 输入区 */
-  .input-wrapper { padding: 20px; background: #ffffff; border-top: 1px solid #eaeaea; }
-  .input-area { display: flex; gap: 12px; max-width: 900px; margin: 0 auto; }
-  input[type="text"] { flex: 1; padding: 12px 16px; border: 1px solid #d9d9e3; border-radius: 8px; outline: none; font-size: 15px; }
-  #sendBtn { padding: 12px 24px; background: #10a37f; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  /* 底部输入区 */
+  .input-wrapper {
+    padding: 16px 20px;
+    background: #ffffff;
+    border-top: 1px solid #eaeaea;
+    flex-shrink: 0;
+  }
+  .input-area {
+    display: flex;
+    gap: 12px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid #d9d9e3;
+    border-radius: 8px;
+    outline: none;
+    font-size: 15px;
+    background: #fff;
+  }
+  input[type="text"]:focus { border-color: #10a37f; }
+  #sendBtn {
+    padding: 12px 24px;
+    background: #10a37f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 15px;
+  }
   #sendBtn:disabled { background: #a3d5c7; cursor: not-allowed; }
 </style>
 </head>
 <body>
 
-<div class="header">
-  <h2>🛒 AI 智能购物决策助手</h2>
-  <div class="subtitle">需求解析 · 多平台比价 · 交叉审查 · 防踩坑</div>
-</div>
-
-<div class="content">
-  <div id="chatBox">
-    <div class="message msg-ai">
-      你好！我是你的专属购物顾问。你可以告诉我你的预算和需求。<br>
-      例如：“<strong>我想买个3000块钱左右的手机，主要玩原神，要直屏，不要曲面屏。</strong>”
-    </div>
+<!-- 左侧会话列表 -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <button class="new-chat-btn" onclick="createNewChat()">＋ 新建对话</button>
   </div>
+  <div class="chat-list" id="chatList"></div>
 </div>
 
-<div class="input-wrapper">
-  <div class="input-area">
-    <input type="text" id="question" placeholder="输入你想买的商品及需求..." onkeypress="if(event.key==='Enter') ask()">
-    <button id="sendBtn" onclick="ask()">发送</button>
+<!-- 右侧主区域 -->
+<div class="main-content">
+  <div class="header">
+    <h2>🛒 AI 智能购物决策助手</h2>
+    <div class="subtitle">需求解析 · 多平台比价 · 交叉审查 · 防踩坑</div>
+  </div>
+
+  <div class="content">
+    <div id="chatBox"></div>
+  </div>
+
+  <div class="input-wrapper">
+    <div class="input-area">
+      <input type="text" id="question" placeholder="输入你想买的商品及需求..." onkeypress="if(event.key==='Enter') ask()">
+      <button id="sendBtn" onclick="ask()">发送</button>
+    </div>
   </div>
 </div>
 
@@ -118,19 +270,129 @@ marked.setOptions({ breaks: true, gfm: true });
 const chatBox = document.getElementById('chatBox');
 const sendBtn = document.getElementById('sendBtn');
 const questionInput = document.getElementById('question');
-const SESSION_ID = localStorage.getItem('shopping_session_id') || (() => {
-  const id = 'user_' + Math.random().toString(36).substring(7);
-  localStorage.setItem('shopping_session_id', id);
-  return id;
-})();
+const chatListDiv = document.getElementById('chatList');
 
-function addMessage(content, isUser = false) {
-  const div = document.createElement('div');
-  div.className = `message ${isUser ? 'msg-user' : 'msg-ai'}`;
-  if (isUser) {
-      div.innerText = content;
+const WELCOME_HTML = `
+  <div class="message msg-ai">
+    你好！我是你的专属购物顾问。你可以告诉我你的预算和需求。<br>
+    例如：“<strong>我想买个3000块钱左右的手机，主要玩原神，要直屏，不要曲面屏。</strong>”
+  </div>
+`;
+
+// ================= 1. 多会话管理 =================
+// 存储结构: [{ id: "user_xxx", title: "新对话", messages: [{role, content, sysHtml}] }]
+let sessions = JSON.parse(localStorage.getItem("shopping_chat_sessions")) || [];
+let currentSessionId = localStorage.getItem("shopping_current_session_id");
+
+// 兼容旧版单一 shopping_session_id
+const legacyId = localStorage.getItem("shopping_session_id");
+if (sessions.length === 0 && legacyId) {
+  sessions = [{ id: legacyId, title: "历史对话", messages: [] }];
+  currentSessionId = legacyId;
+  saveSessions();
+}
+
+function saveSessions() {
+  localStorage.setItem("shopping_chat_sessions", JSON.stringify(sessions));
+  if (currentSessionId) {
+    localStorage.setItem("shopping_current_session_id", currentSessionId);
+  }
+}
+
+function init() {
+  if (sessions.length === 0) {
+    createNewChat();
   } else {
-      try { div.innerHTML = marked.parse(content); } catch(e) { div.innerText = content; }
+    if (!currentSessionId || !sessions.find(s => s.id === currentSessionId)) {
+      currentSessionId = sessions[0].id;
+      localStorage.setItem("shopping_current_session_id", currentSessionId);
+    }
+    renderChatList();
+    renderCurrentSession();
+  }
+}
+
+function renderChatList() {
+  chatListDiv.innerHTML = "";
+  sessions.forEach(session => {
+    const div = document.createElement("div");
+    div.className = "chat-item" + (session.id === currentSessionId ? " active" : "");
+    div.innerText = session.title || "新对话";
+    div.onclick = () => {
+      currentSessionId = session.id;
+      saveSessions();
+      renderChatList();
+      renderCurrentSession();
+    };
+    chatListDiv.appendChild(div);
+  });
+}
+
+function createNewChat() {
+  currentSessionId = "user_" + Math.random().toString(36).substring(7);
+  const newSession = {
+    id: currentSessionId,
+    title: "新对话",
+    messages: []
+  };
+  sessions.unshift(newSession);
+  saveSessions();
+  renderChatList();
+  renderCurrentSession();
+  questionInput.focus();
+}
+
+function renderCurrentSession() {
+  chatBox.innerHTML = "";
+  const session = sessions.find(s => s.id === currentSessionId);
+  if (!session || !session.messages || session.messages.length === 0) {
+    chatBox.innerHTML = WELCOME_HTML;
+    return;
+  }
+  session.messages.forEach(msg => {
+    renderStoredMessage(msg);
+  });
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function renderStoredMessage(msg) {
+  const div = document.createElement("div");
+  if (msg.role === "user") {
+    div.className = "message msg-user";
+    div.innerText = msg.content;
+    chatBox.appendChild(div);
+    return;
+  }
+
+  div.className = "message msg-ai";
+  let thinkPanel = "";
+  if (msg.sysHtml) {
+    thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${msg.sysHtml}</div></details>`;
+  }
+
+  if (msg.content) {
+    const cleanText = msg.content.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+    try {
+      div.innerHTML = thinkPanel + marked.parse(cleanText);
+    } catch (e) {
+      div.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
+    }
+  } else if (msg.sysHtml) {
+    div.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行记录</summary><div class="think-content">${msg.sysHtml}</div></details>`;
+  } else {
+    div.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
+  }
+  chatBox.appendChild(div);
+}
+
+// ================= 2. 渲染与问答 =================
+function addMessage(content, isUser = false) {
+  const div = document.createElement("div");
+  div.className = `message ${isUser ? "msg-user" : "msg-ai"}`;
+  if (isUser) {
+    div.innerText = content;
+  } else {
+    try { div.innerHTML = marked.parse(content); } catch (e) { div.innerText = content; }
   }
   chatBox.appendChild(div);
   chatBox.scrollTop = chatBox.scrollHeight;
@@ -141,21 +403,34 @@ async function ask() {
   const question = questionInput.value.trim();
   if (!question) return;
 
+  let session = sessions.find(s => s.id === currentSessionId);
+  if (!session) {
+    createNewChat();
+    session = sessions.find(s => s.id === currentSessionId);
+  }
+
   sendBtn.disabled = true;
   questionInput.disabled = true;
 
   addMessage(question, true);
-  questionInput.value = '';
+  questionInput.value = "";
+
+  // 更新侧边栏标题
+  if (session.title === "新对话") {
+    session.title = question.substring(0, 16) + (question.length > 16 ? "..." : "");
+    saveSessions();
+    renderChatList();
+  }
 
   const aiDiv = addMessage("思考中...");
   let fullText = "";
   let sysHtml = "";
 
   try {
-    const res = await fetch('/api/shopping/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: question, session_id: SESSION_ID })
+    const res = await fetch("/api/shopping/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: question, session_id: currentSessionId })
     });
 
     if (!res.ok) throw new Error("后端服务异常，请检查控制台");
@@ -169,76 +444,83 @@ async function ask() {
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
-      let parts = buffer.split('\n\n');
+      let parts = buffer.split("\n\n");
       buffer = parts.pop();
 
       for (let part of parts) {
-        if (part.startsWith('data: ')) {
+        if (part.startsWith("data: ")) {
           let text = part.substring(6);
-          if (text === '[DONE]') continue;
+          if (text === "[DONE]") continue;
 
-          if (text.startsWith('[SYS]')) {
-             // 如果包含 ❌ 或 ⚠️，使用红色错误框样式，否则使用黄色提示框
-             let sysClass = (text.includes('❌') || text.includes('⚠️') || text.includes('报错')) ? 'sys-error' : 'sys-status';
-             sysHtml += `<div class="${sysClass}">${text.replace('[SYS] ', '')}</div>`;
+          if (text.startsWith("[SYS]")) {
+            let sysClass = (text.includes("❌") || text.includes("⚠️") || text.includes("报错")) ? "sys-error" : "sys-status";
+            sysHtml += `<div class="${sysClass}">${text.replace("[SYS] ", "")}</div>`;
           } else {
-             // 🔥 还原后端转义的换行符
-             let realText = text.replace(/\\n/g, "\n");
-             fullText += realText;
+            // 还原后端比价 Agent 的 \n 转义
+            let realText = text.replace(/\\n/g, "\n");
+            fullText += realText;
           }
 
-          // 流式渲染
           if (fullText) {
-              // 清理可能包裹在外面的代码块标记
-              let cleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
-
-              let thinkPanel = "";
-              if (sysHtml) {
-                  thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
-              }
-
-              try {
-                  aiDiv.innerHTML = thinkPanel + marked.parse(cleanText);
-              } catch (e) {
-                  aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
-              }
+            let cleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+            let thinkPanel = "";
+            if (sysHtml) {
+              thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
+            }
+            try {
+              aiDiv.innerHTML = thinkPanel + marked.parse(cleanText);
+            } catch (e) {
+              aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
+            }
           } else if (sysHtml) {
-              aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 执行进度</summary><div class="think-content">${sysHtml}</div></details>`;
+            aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 执行进度</summary><div class="think-content">${sysHtml}</div></details>`;
           }
           chatBox.scrollTop = chatBox.scrollHeight;
         }
       }
     }
 
-    // 🔥 核心修复：流结束最终渲染，彻底干掉“思考中...”
+    // 最终渲染
     if (fullText) {
-        // 有正文的情况
-        let finalCleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
-        let thinkPanel = "";
-        if (sysHtml) {
-            thinkPanel = `<details class="think-panel"><summary>✅ 思考过程（已完成）</summary><div class="think-content">${sysHtml}</div></details>`;
-        }
-        try {
-            aiDiv.innerHTML = thinkPanel + marked.parse(finalCleanText);
-        } catch(e) {
-            aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${finalCleanText}</div>`;
-        }
+      let finalCleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+      let thinkPanel = "";
+      if (sysHtml) {
+        thinkPanel = `<details class="think-panel"><summary>✅ 思考过程（已完成）</summary><div class="think-content">${sysHtml}</div></details>`;
+      }
+      try {
+        aiDiv.innerHTML = thinkPanel + marked.parse(finalCleanText);
+      } catch (e) {
+        aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${finalCleanText}</div>`;
+      }
     } else if (sysHtml) {
-        // 🔥 没正文，但报错了的情况：直接把错误信息展示出来，替换掉“思考中”
-        aiDiv.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行失败</summary><div class="think-content">${sysHtml}</div></details>`;
+      aiDiv.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行失败</summary><div class="think-content">${sysHtml}</div></details>`;
     } else {
-        // 既没正文也没报错（极小概率）
-        aiDiv.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
+      aiDiv.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
     }
+
+    // 持久化到当前会话
+    session.messages.push({ role: "user", content: question });
+    session.messages.push({ role: "assistant", content: fullText, sysHtml: sysHtml });
+    saveSessions();
 
   } catch (err) {
     aiDiv.innerHTML = `<span style="color:red">❌ 请求出错：${err.message}</span>`;
+    session.messages.push({ role: "user", content: question });
+    session.messages.push({
+      role: "assistant",
+      content: "",
+      sysHtml: `<div class="sys-error">请求出错：${err.message}</div>`
+    });
+    saveSessions();
   } finally {
     sendBtn.disabled = false;
     questionInput.disabled = false;
     questionInput.focus();
   }
 }
+
+// 启动
+init();
 </script>
 </body>
 </html>
