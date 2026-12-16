@@ -8,11 +8,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GLM_API_KEY = os.getenv("QIAN_WEN_API_KEY")
-MODEL_NAME = "deepseek-v4.1-flash"
-MODEL_URL = "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions"
+GLM_API_KEY = os.getenv("ZHI_PU_API_KEY")
+MODEL_NAME = os.getenv("MODEL_NAME", "GLM-4-Flash-250414")
+MODEL_URL = os.getenv("MODEL_URL","https://open.bigmodel.cn/api/paas/v4/chat/completions")
 
-#获取实时商品数据
-TAOBAO_API_URL = "https://api.justoneapi.com"
+
+TAOBAO_API_URL = os.getenv("TAOBAO_API_URL", "https://api.justoneapi.com")
 JO_API_KEY = os.getenv("JO_API_KEY")
-
