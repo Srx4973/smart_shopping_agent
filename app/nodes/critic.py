@@ -5,6 +5,7 @@
 """
 
 from app.core.state import ShoppingState
+from app.core.utils import _reports_similar
 from app.core.llm_client import call_llm, LLMRequestError
 
 
@@ -17,7 +18,15 @@ def critic_node(state: ShoppingState):
 
     # 如果压根没搜到商品，报告就是一句“没找到”，直接通过
     if not valid_skus or "未能在当前平台找到" in report:
-        return {"critic_feedback": "【通过】"}
+        # 状态指纹检测：只在重试时（retry_count > 0）做
+        prev_report = state.get("_prev_report", "")
+        if retry_count > 0 and prev_report and _reports_similar(prev_report, report):
+            return {
+                "final_report": "> ⚠️ 审查未能收敛（两版报告几乎相同），请谨慎参考。\n\n" + report,
+                "critic_feedback": "【通过】",
+                "convergence_failed": True,
+                "retry_count": retry_count,
+            }
 
     # 把真实的底层数据拿给审查官看
     data_str = ""
@@ -47,10 +56,21 @@ def critic_node(state: ShoppingState):
         feedback = call_llm(prompt)
         if "【通过】" in feedback:
             print("✅ 审查通过！")
-            return {"critic_feedback": feedback}
+            return {"critic_feedback": feedback, "convergence_failed": False}
         else:
+            new_retry = retry_count + 1
             print("❌ 审查不通过，打回重写！")
-            return {"critic_feedback": feedback, "retry_count": retry_count + 1}
+            result = {
+                "critic_feedback": feedback,
+                "retry_count": new_retry,
+                "convergence_failed": False,
+            }
+            # 达到重试上限且仍未通过，在 critic_node 里直接改 final_report
+            if new_retry >= 2:
+                result["final_report"] = (
+                        "> ⚠️ 本报告经过 2 次重写仍未通过审查，请谨慎参考。\n\n" + report
+                )
+            return result
     except LLMRequestError:
         print("⚠️ 审查节点被限流，默认放行。")
-        return {"critic_feedback": "【通过】"}
+        return {"critic_feedback": "【通过】", "convergence_failed": False}

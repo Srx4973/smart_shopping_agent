@@ -16,7 +16,10 @@ def reporter_node(state: ShoppingState):
     feedback = state.get("critic_feedback", "")
 
     if not valid_skus:
-        return {"final_report": "抱歉，经过筛选，没有找到符合您预算和需求的商品。"}
+        return {
+            "final_report": "抱歉，经过筛选，没有找到符合您预算和需求的商品。",
+            "_prev_report": state.get("final_report", ""),
+        }
 
     # 把带有 Evidence ID 和真实到手价的数据拼接起来
     data_str = ""
@@ -66,14 +69,15 @@ def reporter_node(state: ShoppingState):
     try:
         report = call_llm(prompt, temperature=0.3)
 
-        # 追加历史记录
         history = state.get("report_history", [])
         history.append(report)
-
-        # 为了防 Token 爆炸，只保留最近 3 次的报告
         if len(history) > 3:
             history = history[-3:]
 
-        return {"final_report": report, "report_history": history}
+        return {
+            "final_report": report,
+            "report_history": history,
+            "_prev_report": state.get("final_report", ""),
+        }
     except LLMRequestError:
         return {"final_report": "抱歉，AI 报告生成服务当前繁忙。"}

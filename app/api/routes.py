@@ -17,7 +17,13 @@ def stream_graph_events(user_query: str, session_id: str):
     config = {"configurable": {"thread_id": session_id}}
 
     # 如果是新会话，提供初始状态；如果是老会话，LangGraph 会自动把记忆里的状态拉出来
-    initial_state = {"user_query": user_query, "retry_count": 0, "error": {}}
+    initial_state = {
+        "user_query": user_query,
+        "retry_count": 0,
+        "error": {},
+        "_prev_report": "",
+        "convergence_failed": False,
+    }
 
     final_report_text = ""  # 暂存最终报告
     error_msg = ""  # 用来捕获业务报错

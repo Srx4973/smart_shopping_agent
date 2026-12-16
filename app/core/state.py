@@ -18,3 +18,5 @@ class ShoppingState(TypedDict):
     critic_feedback: str       #审查，反馈意见
     retry_count: int           #记录重试次数
     error: Dict                # 统一顶层致命错误：{"node","code","message"}，无错误为 {}
+    _prev_report: str          # 上一轮报告，用于状态指纹检测
+    convergence_failed: bool   # 是否因状态指纹判定收敛失败
