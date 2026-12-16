@@ -34,3 +34,6 @@ smart_shopping.db
 checkpoints.db
 checkpoints.db-shm
 checkpoints.db-wal
+
+#耗时与异常追踪
+logs/

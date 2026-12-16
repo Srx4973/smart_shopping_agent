@@ -9,6 +9,7 @@ import sqlite3
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from app.core.trace import traced
 from app.core.state import ShoppingState
 from app.nodes.router import router_node
 from app.nodes.parser import parser_node
@@ -60,13 +61,13 @@ def check_critic(state: ShoppingState) -> str:
 workflow = StateGraph(ShoppingState)
 
 # 注册节点
-workflow.add_node("router", router_node)
-workflow.add_node("parser", parser_node)
-workflow.add_node("retriever", retriever_node)
-workflow.add_node("filter", filter_node)
-workflow.add_node("reporter", reporter_node)
-workflow.add_node("critic", critic_node)
-workflow.add_node("chat", chat_node)
+workflow.add_node("router", traced("router", router_node))
+workflow.add_node("parser", traced("parser", parser_node))
+workflow.add_node("retriever", traced("retriever", retriever_node))
+workflow.add_node("filter", traced("filter", filter_node))
+workflow.add_node("reporter", traced("reporter", reporter_node))
+workflow.add_node("critic", traced("critic", critic_node))
+workflow.add_node("chat", traced("chat", chat_node))
 
 workflow.set_entry_point("router")
 
