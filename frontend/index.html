@@ -16,7 +16,7 @@
     color: #333;
   }
 
-  /* ================= 左侧会话栏 ================= */
+  /* 左侧会话栏 */
   .sidebar {
     width: 260px;
     background: #f9f9f9;
@@ -63,7 +63,7 @@
   .chat-item:hover { background: #ececf1; }
   .chat-item.active { background: #e5e5e5; font-weight: 600; color: #111; }
 
-  /* ================= 右侧主区域 ================= */
+  /* 右侧主区域 */
   .main-content {
     flex: 1;
     display: flex;
@@ -140,7 +140,6 @@
   .msg-ai ul, .msg-ai ol { margin: 10px 0 15px 20px; }
   .msg-ai li { margin-bottom: 6px; line-height: 1.6; }
 
-  /* 表格美化 */
   .msg-ai table {
     border-collapse: collapse;
     width: 100%;
@@ -158,7 +157,6 @@
   .msg-ai th { background: #f7f7f8; font-weight: 600; color: #111 !important; }
   .msg-ai tr:nth-child(even) { background: #fafafa; }
 
-  /* 思考过程折叠面板 */
   details.think-panel {
     background: #f8f9fa;
     border: 1px solid #eaeaea;
@@ -193,13 +191,14 @@
   .sys-error {
     color: #dc2626 !important;
     background: #fee2e2;
-    padding: 6px 10px;
-    border-radius: 4px;
-    font-size: 13px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
     font-weight: 600;
+    border-left: 4px solid #dc2626;
+    margin: 8px 0;
   }
 
-  /* 底部输入区 */
   .input-wrapper {
     padding: 16px 20px;
     background: #ffffff;
@@ -237,7 +236,6 @@
 </head>
 <body>
 
-<!-- 左侧会话列表 -->
 <div class="sidebar">
   <div class="sidebar-header">
     <button class="new-chat-btn" onclick="createNewChat()">＋ 新建对话</button>
@@ -245,7 +243,6 @@
   <div class="chat-list" id="chatList"></div>
 </div>
 
-<!-- 右侧主区域 -->
 <div class="main-content">
   <div class="header">
     <h2>🛒 AI 智能购物决策助手</h2>
@@ -279,12 +276,9 @@ const WELCOME_HTML = `
   </div>
 `;
 
-// ================= 1. 多会话管理 =================
-// 存储结构: [{ id: "user_xxx", title: "新对话", messages: [{role, content, sysHtml}] }]
 let sessions = JSON.parse(localStorage.getItem("shopping_chat_sessions")) || [];
 let currentSessionId = localStorage.getItem("shopping_current_session_id");
 
-// 兼容旧版单一 shopping_session_id
 const legacyId = localStorage.getItem("shopping_session_id");
 if (sessions.length === 0 && legacyId) {
   sessions = [{ id: legacyId, title: "历史对话", messages: [] }];
@@ -355,6 +349,37 @@ function renderCurrentSession() {
   chatBox.scrollTop = chatBox.scrollHeight;
 }
 
+function buildThinkPanel(sysStatusHtml, isFinal = false) {
+  if (!sysStatusHtml) return "";
+  const title = isFinal ? "✅ 思考过程（已完成）" : "🧠 思考过程";
+  return `<details class="think-panel"><summary>${title}</summary><div class="think-content">${sysStatusHtml}</div></details>`;
+}
+
+function renderAssistantHtml(fullText, sysStatusHtml, sysErrorHtml, isFinal = false) {
+  const thinkPanel = buildThinkPanel(sysStatusHtml, isFinal);
+  let bodyHtml = "";
+
+  if (fullText) {
+    const cleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
+    try {
+      bodyHtml = marked.parse(cleanText);
+    } catch (e) {
+      bodyHtml = `<div style="white-space: pre-wrap;">${cleanText}</div>`;
+    }
+  }
+
+  if (sysErrorHtml) {
+    return thinkPanel + `<div class="sys-error">${sysErrorHtml}</div>` + bodyHtml;
+  }
+  if (bodyHtml) {
+    return thinkPanel + bodyHtml;
+  }
+  if (thinkPanel) {
+    return `<details class="think-panel" open><summary>🧠 执行进度</summary><div class="think-content">${sysStatusHtml}</div></details>`;
+  }
+  return `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
+}
+
 function renderStoredMessage(msg) {
   const div = document.createElement("div");
   if (msg.role === "user") {
@@ -365,27 +390,12 @@ function renderStoredMessage(msg) {
   }
 
   div.className = "message msg-ai";
-  let thinkPanel = "";
-  if (msg.sysHtml) {
-    thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${msg.sysHtml}</div></details>`;
-  }
-
-  if (msg.content) {
-    const cleanText = msg.content.replace(/^```markdown\n/, "").replace(/^```\n/, "");
-    try {
-      div.innerHTML = thinkPanel + marked.parse(cleanText);
-    } catch (e) {
-      div.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
-    }
-  } else if (msg.sysHtml) {
-    div.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行记录</summary><div class="think-content">${msg.sysHtml}</div></details>`;
-  } else {
-    div.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
-  }
+  const sysStatusHtml = msg.sysStatusHtml || msg.sysHtml || "";
+  const sysErrorHtml = msg.sysErrorHtml || "";
+  div.innerHTML = renderAssistantHtml(msg.content || "", sysStatusHtml, sysErrorHtml, true);
   chatBox.appendChild(div);
 }
 
-// ================= 2. 渲染与问答 =================
 function addMessage(content, isUser = false) {
   const div = document.createElement("div");
   div.className = `message ${isUser ? "msg-user" : "msg-ai"}`;
@@ -415,7 +425,6 @@ async function ask() {
   addMessage(question, true);
   questionInput.value = "";
 
-  // 更新侧边栏标题
   if (session.title === "新对话") {
     session.title = question.substring(0, 16) + (question.length > 16 ? "..." : "");
     saveSessions();
@@ -424,7 +433,8 @@ async function ask() {
 
   const aiDiv = addMessage("思考中...");
   let fullText = "";
-  let sysHtml = "";
+  let sysStatusHtml = "";
+  let sysErrorHtml = "";
 
   try {
     const res = await fetch("/api/shopping/chat", {
@@ -453,63 +463,43 @@ async function ask() {
           if (text === "[DONE]") continue;
 
           if (text.startsWith("[SYS]")) {
-            let sysClass = (text.includes("❌") || text.includes("⚠️") || text.includes("报错")) ? "sys-error" : "sys-status";
-            sysHtml += `<div class="${sysClass}">${text.replace("[SYS] ", "")}</div>`;
+            const cleanSys = text.replace("[SYS] ", "");
+            if (text.includes("❌") || text.includes("⚠️") || text.includes("报错")) {
+              sysErrorHtml += cleanSys;
+            } else {
+              sysStatusHtml += `<div class="sys-status">${cleanSys}</div>`;
+            }
           } else {
-            // 还原后端比价 Agent 的 \n 转义
             let realText = text.replace(/\\n/g, "\n");
             fullText += realText;
           }
 
-          if (fullText) {
-            let cleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
-            let thinkPanel = "";
-            if (sysHtml) {
-              thinkPanel = `<details class="think-panel"><summary>🧠 思考过程</summary><div class="think-content">${sysHtml}</div></details>`;
-            }
-            try {
-              aiDiv.innerHTML = thinkPanel + marked.parse(cleanText);
-            } catch (e) {
-              aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${cleanText}</div>`;
-            }
-          } else if (sysHtml) {
-            aiDiv.innerHTML = `<details class="think-panel" open><summary>🧠 执行进度</summary><div class="think-content">${sysHtml}</div></details>`;
-          }
+          aiDiv.innerHTML = renderAssistantHtml(fullText, sysStatusHtml, sysErrorHtml, false);
           chatBox.scrollTop = chatBox.scrollHeight;
         }
       }
     }
 
-    // 最终渲染
-    if (fullText) {
-      let finalCleanText = fullText.replace(/^```markdown\n/, "").replace(/^```\n/, "");
-      let thinkPanel = "";
-      if (sysHtml) {
-        thinkPanel = `<details class="think-panel"><summary>✅ 思考过程（已完成）</summary><div class="think-content">${sysHtml}</div></details>`;
-      }
-      try {
-        aiDiv.innerHTML = thinkPanel + marked.parse(finalCleanText);
-      } catch (e) {
-        aiDiv.innerHTML = thinkPanel + `<div style="white-space: pre-wrap;">${finalCleanText}</div>`;
-      }
-    } else if (sysHtml) {
-      aiDiv.innerHTML = `<details class="think-panel" open><summary>⚠️ 执行失败</summary><div class="think-content">${sysHtml}</div></details>`;
-    } else {
-      aiDiv.innerHTML = `<span style="color:red">❌ 未返回任何数据，请检查后端日志。</span>`;
-    }
+    aiDiv.innerHTML = renderAssistantHtml(fullText, sysStatusHtml, sysErrorHtml, true);
 
-    // 持久化到当前会话
     session.messages.push({ role: "user", content: question });
-    session.messages.push({ role: "assistant", content: fullText, sysHtml: sysHtml });
+    session.messages.push({
+      role: "assistant",
+      content: fullText,
+      sysStatusHtml: sysStatusHtml,
+      sysErrorHtml: sysErrorHtml
+    });
     saveSessions();
 
   } catch (err) {
-    aiDiv.innerHTML = `<span style="color:red">❌ 请求出错：${err.message}</span>`;
+    sysErrorHtml = `请求出错：${err.message}`;
+    aiDiv.innerHTML = `<div class="sys-error">${sysErrorHtml}</div>`;
     session.messages.push({ role: "user", content: question });
     session.messages.push({
       role: "assistant",
       content: "",
-      sysHtml: `<div class="sys-error">请求出错：${err.message}</div>`
+      sysStatusHtml: sysStatusHtml,
+      sysErrorHtml: sysErrorHtml
     });
     saveSessions();
   } finally {
@@ -519,7 +509,6 @@ async function ask() {
   }
 }
 
-// 启动
 init();
 </script>
 </body>
