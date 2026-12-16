@@ -77,9 +77,31 @@ def filter_node(state: ShoppingState):
                 print(f"❌ 质量审查严苛淘汰: {title[:10]}... | 原因: {review_data.get('reject_reason')}")
                 continue
 
-            # 提取大模型选出的 SKU 和价格
-            final_sku_name = review_data.get("selected_sku_name", "默认规格")
-            final_price = float(review_data.get("final_price", product["price"]))
+            # 防幻觉：LLM 选的 SKU 必须回查真实 skus，价格以真实 SKU 为准
+            skus = product.get("skus", [])
+            llm_sku_name = (review_data.get("selected_sku_name") or "").strip()
+
+            matched_sku = None
+            if llm_sku_name and skus:
+                for s in skus:
+                    if s.get("name") == llm_sku_name:
+                        matched_sku = s
+                        break
+
+            if matched_sku is not None:
+                final_sku_name = matched_sku["name"]
+                sku_price = float(matched_sku.get("price") or 0)
+                final_price = sku_price if sku_price > 0 else float(product["price"])
+            else:
+                # LLM 没给出合法 SKU：按确定性规则选最便宜的 SKU，否则用商品基础价
+                if skus:
+                    cheapest = min(skus, key=lambda s: float(s.get("price") or 0))
+                    final_sku_name = cheapest["name"]
+                    sku_price = float(cheapest.get("price") or 0)
+                    final_price = sku_price if sku_price > 0 else float(product["price"])
+                else:
+                    final_sku_name = "默认规格"
+                    final_price = float(product["price"])
 
             # 预算终极拦截
             if needs.get("budget") and final_price > float(needs["budget"]):
@@ -90,7 +112,7 @@ def filter_node(state: ShoppingState):
 
         except Exception as e:
             print(f"⚠️ 大模型审查失败，降级放行: {e}")
-            review_data = {"review_confidence": 5.0, "pros": [], "cons": [], "is_pass": True}
+            review_data = {"review_confidence": 5.0, "pros": [], "cons": [], "is_pass": True,"degraded": True}
             final_sku_name = "默认规格"
             final_price = product["price"]
 
@@ -111,6 +133,7 @@ def filter_node(state: ShoppingState):
             "review_total": product.get("review_total", 0),
             "review_keywords": product.get("review_keywords", []),
             "review_confidence": review_data.get("review_confidence", 5.0),
+            "degraded": review_data.get("degraded", False),
             "pros": review_data.get("pros", []),
             "cons": review_data.get("cons", []),
             "evidence_id": evidence_id,
