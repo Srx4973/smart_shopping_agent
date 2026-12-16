@@ -15,3 +15,5 @@ MODEL_URL = os.getenv("MODEL_URL","https://open.bigmodel.cn/api/paas/v4/chat/com
 
 TAOBAO_API_URL = os.getenv("TAOBAO_API_URL", "https://api.justoneapi.com")
 JO_API_KEY = os.getenv("JO_API_KEY")
+
+FETCHER_MODE = os.getenv("FETCHER_MODE", "mock")

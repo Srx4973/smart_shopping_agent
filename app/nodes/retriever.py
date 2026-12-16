@@ -5,7 +5,8 @@
 """
 
 from app.core.state import ShoppingState
-# 引入真实的淘宝抓取器
+from app.core.config import FETCHER_MODE
+from app.fetchers.mock_fetcher import fetch_mock_data
 from app.fetchers.taobao import fetch_taobao_data
 
 def retriever_node(state: ShoppingState):
@@ -34,7 +35,11 @@ def retriever_node(state: ShoppingState):
 
     #  1. 调用真实淘宝数据抓取（
     print(f"正在向淘宝发起真实请求，搜索词: {keyword}...")
-    raw_products = fetch_taobao_data(keyword)
+
+    if FETCHER_MODE == "mock":
+        raw_products = fetch_mock_data(keyword)
+    else:
+        raw_products = fetch_taobao_data(keyword)
 
     if not raw_products:
         return { "candidates": [],"error": { "node": "retriever",
