@@ -49,6 +49,17 @@ def parser_node(state: ShoppingState):
     except LLMRequestError as e:
         #这里抛出 error，后面 graph 会直接短路拦截
         print(f"❌ 解析异常: {e}")
-        return {"parsed_needs": {"error": str(e)}}
+        return {"error": {
+                "node": "parser",
+                "code": "LLM_UNAVAILABLE",
+                "message": "需求解析服务暂时不可用，请稍后重试。"
+            }
+        }
     except Exception as e:
-        return {"parsed_needs": {"error": f"解析格式错误: {e}"}}
+        print(f"❌ 解析格式错误: {e}")
+        return {"error": {
+                "node": "parser",
+                "code": "PARSE_FAILED",
+                "message": "未能理解您的需求，请重试。"
+            }
+        }

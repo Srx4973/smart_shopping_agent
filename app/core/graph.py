@@ -41,7 +41,7 @@ workflow.add_edge("chat", END)
 
 # 安检门：如果 Parser 挂了，直接结束
 workflow.add_conditional_edges("parser",
-    lambda state: END if "error" in state.get("parsed_needs", {}) else "retriever",
+    lambda state: END if "error" in state.get("error") else "retriever",
     {END: END, "retriever": "retriever"}
 )
 
@@ -49,7 +49,7 @@ workflow.add_conditional_edges("parser",
 # 安检门：如果没抓到候选商品，直接 END，不走后面的空流程
 workflow.add_conditional_edges(
     "retriever",
-    lambda state: END if not state.get("candidates") else "filter",
+    lambda state: END if (state.get("error") or not state.get("candidates")) else "filter",
     {END: END, "filter": "filter"}
 )
 

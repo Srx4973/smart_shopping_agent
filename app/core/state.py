@@ -17,3 +17,4 @@ class ShoppingState(TypedDict):
     report_history: List[str]  #记录所有的历史报告
     critic_feedback: str       #审查，反馈意见
     retry_count: int           #记录重试次数
+    error: Dict                # 统一顶层致命错误：{"node","code","message"}，无错误为 {}

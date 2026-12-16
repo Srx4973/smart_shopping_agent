@@ -37,7 +37,9 @@ def retriever_node(state: ShoppingState):
     raw_products = fetch_taobao_data(keyword)
 
     if not raw_products:
-        raise ValueError(f"淘宝接口未返回任何数据（关键词: {keyword}），请检查 Token 余额或平台风控。")
+        return { "candidates": [],"error": { "node": "retriever",
+                                             "code": "UPSTREAM_NO_DATA",
+                                             "message": "暂时无法获取商品数据，请稍后重试或调整搜索条件。"}}
 
     print(f"从淘宝平台抓取到 {len(raw_products)} 个真实商品。")
 
