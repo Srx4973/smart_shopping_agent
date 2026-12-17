@@ -26,8 +26,42 @@ def _parse_shop_quality(shop_ratings: dict):
     m = re.search(r"(\d+(?:\.\d+)?)\s*分", str(raw))
     return float(m.group(1)) if m else None
 
+def _compute_hard_budget(candidates, needs):
+    """
+    计算动态硬预算上限：
+    - 无预算 -> None
+    - budget_strict=True（用户明确卡死预算）-> 直接返回原预算
+    - 非严格预算：用当前候选商品的价格离散度算浮动比例：
+      ratio = (最高价 - 最低价) / 平均价，再钳制在 5% ~ 20%
+      候选少于 2 个时默认按 15% 浮动
+    """
+    budget = needs.get("budget")
+    if budget is None:
+        return None
 
-def _select_sku_by_rules(skus: list, needs: dict):
+    budget = float(budget)
+    if needs.get("budget_strict", False):
+        return budget
+
+    # 从真实候选里找有效价格
+    prices = [float(p.get("price") or 0) for p in candidates if float(p.get("price") or 0) > 0]
+    if len(prices) < 2:
+        # 候选太少，用保守默认 15%
+        return round(budget * 1.15, 2)
+
+    avg_price = sum(prices) / len(prices)
+    spread = max(prices) - min(prices)
+
+    # 同类商品真实价差 / 均价 = 动态浮动比例
+    ratio = spread / avg_price if avg_price > 0 else 0.15
+
+    # 防止极端：限制在 5% ~ 20% 之间
+    ratio = max(0.05, min(ratio, 0.20))
+
+    return round(budget * (1 + ratio), 2)
+
+
+def _select_sku_by_rules(skus: list, needs: dict, hard_budget=None):
     """
     确定性 SKU 选择：
     - 有预算：先筛 <= 预算；全部超预算时返回 None（商品淘汰）
@@ -39,13 +73,14 @@ def _select_sku_by_rules(skus: list, needs: dict):
         return None
 
     budget = needs.get("budget")
+    limit = hard_budget if hard_budget is not None else budget
     candidates = list(skus)
 
-    if budget is not None:
-        in_budget = [s for s in candidates if float(s.get("price") or 0) <= float(budget)]
-        if not in_budget:
+    if limit is not None:
+        in_limit = [s for s in candidates if float(s.get("price") or 0) <= float(limit)]
+        if not in_limit:
             return None
-        candidates = in_budget
+        candidates = in_limit
 
     keywords = []
     for key in ("core_needs", "compare_keys"):
@@ -136,6 +171,7 @@ def filter_node(state: ShoppingState):
     print("\n--- [节点] 质量评估与深度审查 (Filter) ---")
     candidates = state.get("candidates", [])
     needs = state.get("parsed_needs", {})
+    hard_budget = _compute_hard_budget(candidates, needs)
 
     if not candidates:
         return {"valid_skus": []}
@@ -152,7 +188,7 @@ def filter_node(state: ShoppingState):
             continue
 
         # 确定性选 SKU（同时完成预算拦截）
-        selected_sku = _select_sku_by_rules(product.get("skus", []), needs)
+        selected_sku = _select_sku_by_rules(product.get("skus", []), needs,hard_budget=hard_budget)
         if product.get("skus") and selected_sku is None:
             print(f"❌ 规则淘汰 {title}... | 所有 SKU 均超预算")
             continue
@@ -166,14 +202,16 @@ def filter_node(state: ShoppingState):
             sku_name = "默认规格"
             final_price = float(product.get("price") or 0)
 
-        if needs.get("budget") and final_price > float(needs["budget"]):
-            print(f"❌ 规则淘汰 {title}... | 价格 {final_price} > 预算 {needs['budget']}")
+        if hard_budget is not None and final_price > float(hard_budget):
+            print(f"❌ 规则淘汰 {title}... | 价格 {final_price} > 硬上限 {hard_budget}")
             continue
 
+        is_over_budget = bool(needs.get("budget") is not None and final_price > float(needs["budget"]))
         shortlisted.append({
             "product": product,
             "sku_name": sku_name,
             "final_price": final_price,
+            "is_over_budget": is_over_budget,
         })
 
     if not shortlisted:
@@ -181,7 +219,6 @@ def filter_node(state: ShoppingState):
 
     # ========== 2. 批量一次 LLM 调用做评价审查 ==========
     batch_prompt = _build_batch_prompt(shortlisted, needs)
-    review_results = []
     batch_degraded = False
 
     try:
@@ -240,6 +277,7 @@ def filter_node(state: ShoppingState):
             "spec_signature": sku_name,
             "original_price": product["original_price"],
             "real_price": final_price,
+            "is_over_budget": item["is_over_budget"],
             "promo_tags": product.get("promo_tags", []),
             "shop_name": product.get("shop_name", ""),
             "shop_ratings": product.get("shop_ratings", {}),

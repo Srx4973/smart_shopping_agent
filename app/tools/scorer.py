@@ -22,6 +22,8 @@ def evaluate_relative_scores(skus: list) -> list:
         # 1. 价格得分 (30%)
         # ==========================================
         price_score = (min_price / sku["price"]) * 100 if sku["price"] > 0 else 0
+        if sku.get("is_over_budget"):
+            price_score *= 0.9  # 略超软预算，价格分轻微惩罚，避免无脑压过预算内商品
 
         # ==========================================
         # 2. 店铺信誉得分 (30%) - 解析真实的淘宝评分
@@ -72,7 +74,8 @@ def evaluate_relative_scores(skus: list) -> list:
             "price_score": round(price_score, 1),
             "shop_score": round(shop_score, 1),
             "review_score": review_score,
-            "confidence_score": round(confidence_score, 1)
+            "confidence_score": round(confidence_score, 1),
+            "is_over_budget": bool(sku.get("is_over_budget", False))
         }
 
     # 按照总分降序排序

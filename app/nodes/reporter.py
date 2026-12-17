@@ -14,6 +14,7 @@ def reporter_node(state: ShoppingState):
     valid_skus = state.get("valid_skus", [])
     needs = state.get("parsed_needs", {})
     feedback = state.get("critic_feedback", "")
+    budget = needs.get("budget")
 
     if not valid_skus:
         return {
@@ -27,13 +28,20 @@ def reporter_node(state: ShoppingState):
         # 提取真实的优缺点列表（拼接成字符串）
         pros_str = "、".join(sku.get("pros", [])) if sku.get("pros") else "暂无明确优点"
         cons_str = "、".join(sku.get("cons", [])) if sku.get("cons") else "暂无明确缺点"
-
-        # 提取店铺质量评分
         shop_quality = sku.get("shop_ratings", {}).get("宝贝质量", "暂无评分")
+
+        over_budget_note = "预算内"
+        if sku.get("is_over_budget") and budget:
+            try:
+                over_pct = (float(sku["real_price"]) - float(budget)) / float(budget) * 100
+                over_budget_note = f"略超预算约 {over_pct:.1f}%"
+            except Exception:
+                over_budget_note = "略超预算"
 
         data_str += f"""
         - 平台：{sku['platform']} | 商品：{sku['title']}
         - 规格配置：{sku['spec_signature']} | 真实到手价：{sku['real_price']}元
+        - 预算状态：{over_budget_note}
         - 店铺质量分：{shop_quality} | 评价真实置信度：{sku.get('review_confidence', 5.0)}/10
         - 真实优点：{pros_str}
         - 真实缺点：{cons_str}
@@ -60,6 +68,7 @@ def reporter_node(state: ShoppingState):
           - 必须在推荐理由中直接引用提供的【真实优点】和【真实缺点】。
        5. 【风险提示】：基于提供的【真实缺点】和店铺数据盲区，给出购买建议。
        6. 【时效提示】：在报告最后明确提示：“*以上价格抓取于 {valid_skus[0]['snapshot_time']}，实际价格以平台页面为准*”。
+       7. 如果某商品在数据中标记为“略超预算”，必须在【推断与推荐】或【风险提示】中明确写出超出预算的大致比例（如“超出预算约 10%”），并说明是否值得考虑；严禁隐瞒超预算事实。
        """
 
     # 如果这是被打回的第二次尝试，要把审查意见加进去
