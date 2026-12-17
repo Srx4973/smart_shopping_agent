@@ -33,14 +33,13 @@ def stream_graph_events(user_query: str, session_id: str):
             for node_name, node_state in event.items():
                 if node_name == "router":
                     yield "data: [SYS] 🧠 正在分析意图...\n\n"
-                elif node_name == "parser":
-                    yield "data: [SYS] 🔍 正在解析需求...\n\n"
                     if node_state.get("error"):
                         error_msg = node_state["error"].get("message", "需求解析失败，请稍后重试。")
                 elif node_name == "retriever":
                     yield "data: [SYS] 🛒 正在全网比价搜索...\n\n"
                     if node_state.get("error"):
                         error_msg = node_state["error"].get("message", "暂时无法获取商品数据，请稍后重试。")
+
                 elif node_name == "filter":
                     yield "data: [SYS] ⚖️ 正在评估质量与对齐规格...\n\n"
                 elif node_name == "reporter":

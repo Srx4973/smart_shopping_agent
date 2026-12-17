@@ -9,16 +9,14 @@ import sqlite3
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from app.core.trace import traced
 from app.core.state import ShoppingState
+from app.core.trace import traced
 from app.nodes.router import router_node
-from app.nodes.parser import parser_node
 from app.nodes.retriever import retriever_node
 from app.nodes.filter import filter_node
 from app.nodes.reporter import reporter_node
 from app.nodes.critic import critic_node
 from app.nodes.chat import chat_node
-
 
 # ================= 1. 持久化连接 =================
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -30,15 +28,14 @@ memory = SqliteSaver(conn)
 
 
 # ================= 2. 路由函数 =================
-def route_by_intent(state: ShoppingState) -> str:
-    """容错判断意图：包含“追问”即走 chat，其余走购买流程。"""
+def route_after_router(state: ShoppingState) -> str:
+    """追问走 chat；解析报错直接 END；购买进检索。"""
     intent = (state.get("intent") or "").strip()
-    return "chat" if "追问" in intent else "parser"
-
-
-def route_after_parser(state: ShoppingState) -> str:
-    """parser 报错直接结束，否则进入检索。"""
-    return END if state.get("error") else "retriever"
+    if "追问" in intent:
+        return "chat"
+    if state.get("error"):
+        return END
+    return "retriever"
 
 
 def route_after_retriever(state: ShoppingState) -> str:
@@ -60,9 +57,7 @@ def check_critic(state: ShoppingState) -> str:
 # ================= 3. 组装图 =================
 workflow = StateGraph(ShoppingState)
 
-# 注册节点
 workflow.add_node("router", traced("router", router_node))
-workflow.add_node("parser", traced("parser", parser_node))
 workflow.add_node("retriever", traced("retriever", retriever_node))
 workflow.add_node("filter", traced("filter", filter_node))
 workflow.add_node("reporter", traced("reporter", reporter_node))
@@ -71,20 +66,13 @@ workflow.add_node("chat", traced("chat", chat_node))
 
 workflow.set_entry_point("router")
 
-# 意图路由
+# router 之后三路分支：追问 / 错误结束 / 购买进检索
 workflow.add_conditional_edges(
     "router",
-    route_by_intent,
-    {"parser": "parser", "chat": "chat"}
+    route_after_router,
+    {"chat": "chat", END: END, "retriever": "retriever"}
 )
 workflow.add_edge("chat", END)
-
-# 解析后安检门
-workflow.add_conditional_edges(
-    "parser",
-    route_after_parser,
-    {END: END, "retriever": "retriever"}
-)
 
 # 检索后安检门
 workflow.add_conditional_edges(
@@ -93,11 +81,9 @@ workflow.add_conditional_edges(
     {END: END, "filter": "filter"}
 )
 
-# 主流程
 workflow.add_edge("filter", "reporter")
 workflow.add_edge("reporter", "critic")
 
-# 审查打回循环
 workflow.add_conditional_edges(
     "critic",
     check_critic,

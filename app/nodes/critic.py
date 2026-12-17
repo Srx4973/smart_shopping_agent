@@ -1,7 +1,10 @@
 """
 【交叉审查节点 (Critic)】
 任务：拦截大模型幻觉。
-职责：校验报告与底层真实数据的价格和商品存在性；重写无新信息时提前收敛止损。
+职责：
+1. 校验报告与底层真实数据的价格和商品存在性；
+2. 重写无新信息时提前收敛止损；
+3. 本轮结束时把结构化商品摘要写入 turn_history，供后续回头追问使用。
 """
 
 import re
@@ -66,6 +69,35 @@ def _deterministic_verify(report: str, valid_skus: list):
     return True, ""
 
 
+def _with_turn_history(state: ShoppingState, extra_return: dict) -> dict:
+    """把本轮结果追加到结构化轮次历史（保留最近 10 轮），不重复记录重写中间态。"""
+    turn_history = list(state.get("turn_history", []) or [])
+    parsed_needs = state.get("parsed_needs", {}) or {}
+    skus = state.get("valid_skus", []) or []
+
+    turn_history.append({
+        "query": state.get("user_query", ""),
+        "category": parsed_needs.get("category", ""),
+        "budget": parsed_needs.get("budget"),
+        "skus": [
+            {
+                "platform": s.get("platform", ""),
+                "title": s.get("title", ""),
+                "spec_signature": s.get("spec_signature", ""),
+                "real_price": s.get("real_price"),
+                "evidence_id": s.get("evidence_id", ""),
+                "url": s.get("url", ""),
+                "pros": s.get("pros", []),
+                "cons": s.get("cons", []),
+                "total_score": (s.get("scores") or {}).get("total_score"),
+            }
+            for s in skus
+        ],
+    })
+    extra_return["turn_history"] = turn_history[-10:]
+    return extra_return
+
+
 def critic_node(state: ShoppingState):
     print("\n--- [节点] 严格审查 (Critic) ---")
 
@@ -74,23 +106,32 @@ def critic_node(state: ShoppingState):
     retry_count = state.get("retry_count", 0)
 
     if not valid_skus or "未能在当前平台找到" in report:
-        return {"critic_feedback": "【通过】", "convergence_failed": False}
+        return _with_turn_history(
+            state,
+            {"critic_feedback": "【通过】", "convergence_failed": False},
+        )
 
-    # 重试时检查两版报告是否几乎相同，避免死循环
+    # 重试时检测两版是否几乎相同，避免死循环
     prev_report = state.get("_prev_report", "")
     if retry_count > 0 and prev_report and _reports_similar(prev_report, report):
-        return {
-            "final_report": "> ⚠️ 审查未能收敛（两版报告几乎相同），请谨慎参考。\n\n" + report,
-            "critic_feedback": "【通过】",
-            "convergence_failed": True,
-            "retry_count": retry_count,
-        }
+        return _with_turn_history(
+            state,
+            {
+                "final_report": "> ⚠️ 审查未能收敛（两版报告几乎相同），请谨慎参考。\n\n" + report,
+                "critic_feedback": "【通过】",
+                "convergence_failed": True,
+                "retry_count": retry_count,
+            },
+        )
 
     passed, feedback = _deterministic_verify(report, valid_skus)
 
     if passed:
         print("✅ 审查通过！")
-        return {"critic_feedback": "【通过】", "convergence_failed": False}
+        return _with_turn_history(
+            state,
+            {"critic_feedback": "【通过】", "convergence_failed": False},
+        )
 
     print(f"❌ 审查不通过，打回重写！原因: {feedback}")
     new_retry = retry_count + 1
@@ -103,4 +144,7 @@ def critic_node(state: ShoppingState):
         result["final_report"] = (
             "> ⚠️ 本报告经过 2 次重写仍未通过审查，请谨慎参考。\n\n" + report
         )
+        return _with_turn_history(state, result)
+
+    # 未达上限、打回 reporter：不写 turn_history（等最终结束再写）
     return result
