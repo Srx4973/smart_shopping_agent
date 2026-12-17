@@ -2,8 +2,8 @@
 【意图路由与需求解析节点 (Router + Parser 合并)】
 职责：
 1. 明确追问走规则快路径（0 LLM 调用）；
-2. 其余请求单次 LLM 调用同时完成意图判断与购物需求结构化提取，减少一次串行 LLM 往返；
-3. 合并时带入最近轮次的极简历史，支持“刚才那个商品 / 之前买的”等回头追问。
+2. 其余请求单次 LLM 调用同时完成意图判断与购物需求结构化提取；
+3. 带入最近会话时间线，支持“刚才那个 / 这两个 / 之前买的”等回头追问。
 """
 
 import json
@@ -11,14 +11,15 @@ import re
 
 from app.core.state import ShoppingState
 from app.core.llm_client import call_llm, LLMRequestError
+from app.core.session_store import get_recent_events
 
 # 明确追问/回指信号
 _FOLLOWUP_RE = re.compile(
-    r"(刚才|刚刚|之前|前面|上一个|那个|第[一二三四五1-5]个|"
-    r"哪个最好|直接告诉我买哪个|不要长篇大论|给个链接|简短点|"
-    r"多少钱|价格多少|规格是什么|叫什么)"
+    r"(刚才|刚刚|之前|前面|上一个|那个|这两个|那两个|它们|第[一二三四五1-5]个|"
+    r"哪个最好|哪个更好|有什么区别|区别是什么|为什么.*贵|贵的原因|选哪个|怎么选|"
+    r"直接告诉我买哪个|不要长篇大论|给个链接|简短点|多少钱|价格多少|规格是什么|叫什么)"
 )
-# 明确新购买动词/信号（不匹配裸“左右/元”，避免“刚才那个3000左右的手机”误判成新购买）
+# 明确新购买动词/信号
 _NEW_BUY_RE = re.compile(
     r"(我想买|我要买|帮我买|帮我挑|帮我选|帮我查|帮我找|再查|再找|再搜|"
     r"推荐一个|推荐.*买|想买个|打算买|准备买|比价|搜一下)"
@@ -26,37 +27,55 @@ _NEW_BUY_RE = re.compile(
 
 
 def _format_turn_brief(turn_history: list) -> str:
-    """给路由 LLM 的极简历史摘要，避免把整篇报告塞进去。"""
+    """将最近购买轮次摘要压缩为路由提示词用的极简历史。"""
     if not turn_history:
         return ""
-    lines = ["最近历史轮次摘要："]
+    lines = ["最近购买轮次结构化摘要："]
     for i, turn in enumerate(turn_history[-2:], start=1):
         titles = "、".join(
             f"{s.get('title', '')[:18]}({s.get('real_price', '')}元)"
             for s in turn.get("skus", [])
         )
         lines.append(
-            f"- 第{i}轮问题：{turn.get('query', '')}；商品：{titles or '无'}"
+            f"- 第{i}轮问题：{turn.get('query', '')}；商品：{titles or '无'}；报告ID：{turn.get('report_id', '')}"
         )
     return "\n".join(lines)
 
 
+def _format_recent_events(recent_events: list) -> str:
+    """将最近会话时间线格式化为路由提示词中的简短上下文。"""
+    if not recent_events:
+        return ""
+    lines = ["最近对话时间线（从旧到新）："]
+    for ev in recent_events:
+        q = (ev.get("user_query") or "")[:60].replace("\n", " ")
+        a = (ev.get("assistant_content") or "")[:120].replace("\n", " ")
+        lines.append(f"- 第{ev['turn_no']}轮[{ev['intent']}] 用户：{q} | 助手：{a}")
+    return "\n".join(lines)
+
+
 def router_node(state: ShoppingState):
+    """规则预筛追问快路径，并用单次 LLM 调用合并完成意图路由与需求解析。"""
     print("\n--- [节点] 意图路由与需求解析 (Router+Parser) ---")
     query = (state.get("user_query") or "").strip()
+    session_id = state.get("session_id", "default_user")
     turn_history = state.get("turn_history", []) or []
     report_history = state.get("report_history", []) or []
+    recent_events = get_recent_events(session_id, limit=4)
 
     # ========== 1. 规则预筛：有历史 + 明确追问/回指 + 无新购买动词 ==========
-    has_history = bool(turn_history or report_history)
+    has_history = bool(recent_events or turn_history or report_history)
     if has_history and _FOLLOWUP_RE.search(query) and not _NEW_BUY_RE.search(query):
         print(f"⚡ 规则命中追问快路径（0 LLM 调用）: {query[:30]}")
         return {"intent": "追问", "parsed_needs": {}}
 
     # ========== 2. 单次合并 LLM 调用 ==========
     history_brief = _format_turn_brief(turn_history)
+    recent_brief = _format_recent_events(recent_events)
 
     prompt = f"""你是一个智能购物助手的前置分析器。请分析用户的话，完成两件事并严格以 JSON 输出，不要输出任何解释或 Markdown。
+
+{recent_brief}
 
 {history_brief}
 
@@ -64,7 +83,7 @@ def router_node(state: ShoppingState):
 
 判断规则：
 1. 如果用户是在提出新的购买需求、要求比价（例如："我想买个手机"），intent 输出 "购买"；
-2. 如果用户是在抱怨、要求改变输出格式、或回头询问之前聊过的商品（例如："直接告诉我买哪个"、"不要长篇大论"、"刚才那个手机多少钱"），intent 输出 "追问"；
+2. 如果用户是在抱怨、要求改变输出格式、或回头询问之前聊过的商品（例如："直接告诉我买哪个"、"不要长篇大论"、"刚才那个手机多少钱"、"这两个有什么区别"），intent 输出 "追问"；
 3. 如果 intent 是 "追问"，只输出 {{"intent": "追问"}} 即可；
 4. 如果 intent 是 "购买"，必须提取完整购物需求，输出格式：
 {{
