@@ -6,9 +6,11 @@
 
 from app.core.state import ShoppingState
 from app.core.llm_client import call_llm, LLMRequestError
+from app.core.session_store import save_report
 
 
 def reporter_node(state: ShoppingState):
+    """生成结构化 Markdown 比价报告并保存到 SQLite，返回报告 ID 与上一轮文本。"""
     print("\n--- [节点] 生成比价报告 (Reporter) ---")
 
     valid_skus = state.get("valid_skus", [])
@@ -20,12 +22,12 @@ def reporter_node(state: ShoppingState):
         return {
             "final_report": "抱歉，经过筛选，没有找到符合您预算和需求的商品。",
             "_prev_report": state.get("final_report", ""),
+            "current_report_id": "",
         }
 
     # 把带有 Evidence ID 和真实到手价的数据拼接起来
     data_str = ""
     for sku in valid_skus:
-        # 提取真实的优缺点列表（拼接成字符串）
         pros_str = "、".join(sku.get("pros", [])) if sku.get("pros") else "暂无明确优点"
         cons_str = "、".join(sku.get("cons", [])) if sku.get("cons") else "暂无明确缺点"
         shop_quality = sku.get("shop_ratings", {}).get("宝贝质量", "暂无评分")
@@ -41,8 +43,8 @@ def reporter_node(state: ShoppingState):
         data_str += f"""
         - 平台：{sku['platform']} | 商品：{sku['title']}
         - 规格配置：{sku['spec_signature']} | 真实到手价：{sku['real_price']}元
-        - 预算状态：{over_budget_note}
         - 店铺质量分：{shop_quality} | 评价真实置信度：{sku.get('review_confidence', 5.0)}/10
+         - 预算状态：{over_budget_note}
         - 真实优点：{pros_str}
         - 真实缺点：{cons_str}
         - 促销标签：{sku.get('promo_tags', [])}
@@ -77,16 +79,13 @@ def reporter_node(state: ShoppingState):
 
     try:
         report = call_llm(prompt, temperature=0.3)
-
-        history = state.get("report_history", [])
-        history.append(report)
-        if len(history) > 3:
-            history = history[-3:]
+        session_id = state.get("session_id", "default_user")
+        report_id = save_report(session_id, state.get("user_query", ""), report)
 
         return {
             "final_report": report,
-            "report_history": history,
             "_prev_report": state.get("final_report", ""),
+            "current_report_id": report_id,
         }
     except LLMRequestError:
         return {"final_report": "抱歉，AI 报告生成服务当前繁忙。"}

@@ -4,7 +4,7 @@
 职责：
 1. 校验报告与底层真实数据的价格和商品存在性；
 2. 重写无新信息时提前收敛止损；
-3. 本轮结束时把结构化商品摘要写入 turn_history，供后续回头追问使用。
+3. 本轮结束时把结构化摘要与报告 ID 写入 state。
 """
 
 import re
@@ -13,6 +13,7 @@ from app.core.utils import _reports_similar
 
 
 def _extract_markdown_table_rows(report: str) -> list:
+    """从 Markdown 文本中提取商品表格数据行（排除表头与分隔线）。"""
     rows = []
     for line in report.splitlines():
         line = line.strip()
@@ -30,11 +31,13 @@ def _extract_markdown_table_rows(report: str) -> list:
 
 
 def _clean_cell_text(text: str) -> str:
+    """去除单元格内的 Markdown 链接与加粗标记，便于标题匹配。"""
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     return text.replace("*", "").replace("`", "").strip()
 
 
 def _deterministic_verify(report: str, valid_skus: list):
+    """确定性校验报告中的真实到手价与商品存在性，返回 (passed, feedback)。"""
     if not valid_skus:
         return True, ""
 
@@ -70,15 +73,17 @@ def _deterministic_verify(report: str, valid_skus: list):
 
 
 def _with_turn_history(state: ShoppingState, extra_return: dict) -> dict:
-    """把本轮结果追加到结构化轮次历史（保留最近 10 轮），不重复记录重写中间态。"""
+    """在终止节点记录本轮结构化摘要并更新最近报告 ID 列表。"""
     turn_history = list(state.get("turn_history", []) or [])
     parsed_needs = state.get("parsed_needs", {}) or {}
     skus = state.get("valid_skus", []) or []
+    report_id = state.get("current_report_id", "") or ""
 
     turn_history.append({
         "query": state.get("user_query", ""),
         "category": parsed_needs.get("category", ""),
         "budget": parsed_needs.get("budget"),
+        "report_id": report_id,
         "skus": [
             {
                 "platform": s.get("platform", ""),
@@ -95,10 +100,17 @@ def _with_turn_history(state: ShoppingState, extra_return: dict) -> dict:
         ],
     })
     extra_return["turn_history"] = turn_history[-10:]
+
+    report_history = list(state.get("report_history", []) or [])
+    if report_id and (not report_history or report_history[-1] != report_id):
+        report_history.append(report_id)
+        report_history = report_history[-3:]
+    extra_return["report_history"] = report_history
     return extra_return
 
 
 def critic_node(state: ShoppingState):
+    """执行状态指纹收敛检测、确定性事实校验与重试上限标记。"""
     print("\n--- [节点] 严格审查 (Critic) ---")
 
     report = state.get("final_report", "")
@@ -146,5 +158,4 @@ def critic_node(state: ShoppingState):
         )
         return _with_turn_history(state, result)
 
-    # 未达上限、打回 reporter：不写 turn_history（等最终结束再写）
     return result
